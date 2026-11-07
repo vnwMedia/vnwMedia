@@ -5,6 +5,7 @@ import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,ge
 import {SEARCH_SCOPE,searchRequest,getSearchReport,getSearchHistory} from './search-console.mjs';
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
 const reportingEmail='vnwinecoor@vnwmedia.com';
+const calvinWorkspaceId='6735f694-dd63-4ff6-a0af-38fdfa777e96';
 const json=(data,status=200)=>Response.json(data,{status});
 const redirect=(path,cookies=[])=>{const headers=new Headers({Location:path});for(const c of cookies) headers.append('Set-Cookie',c);return new Response(null,{status:303,headers});};
 function configured(env) { return !!(env.DB&&env.GOOGLE_CLIENT_SECRET&&env.TOKEN_ENCRYPTION_KEY&&env.GOOGLE_CLIENT_ID&&!env.GOOGLE_CLIENT_ID.startsWith('REPLACE')&&env.PORTAL_ORIGIN?.startsWith('https://')&&!env.PORTAL_ORIGIN.includes('.invalid')); }
@@ -115,11 +116,17 @@ async function route(req,env) {
    await env.DB.prepare('INSERT INTO workspaces(id,name) VALUES(?,?)').bind(id,name).run();await audit(env,user,id,'workspace_created');
    return json({id,name},201);
   }
-  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-history|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
+  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-history|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync|social)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
   if(!match) fail(404,'not_found');
   const [,id,action,memberId]=match;
   await workspaceAccess(env,user,id);
   if(memberId&&action!=='members') fail(404,'not_found');
+  if(action==='social'&&req.method==='GET') {
+   return json({channels:id===calvinWorkspaceId?{
+    youtube:'https://www.youtube.com/channel/UC31IWC8K6msaKfBAVyfJuRQ',
+    tiktok:'https://www.tiktok.com/@earthood'
+   }:{}});
+  }
   if(action==='keyword-rankings'&&req.method==='GET') {
    const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});
    const parts=Object.fromEntries(monthFormat.formatToParts(new Date()).map(({type,value})=>[type,value]));
