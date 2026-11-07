@@ -27,3 +27,51 @@ export async function getSearchReport(env,row,days){
  const [total,daily,queries,pages]=await Promise.all([query([]),query(['date']),query(['query']),query(['page'])]);
  return {source:'search-console',siteUrl:row.site_url,dateRange,fetchedAt:new Date().toISOString(),totals:total.rows?.[0]||{clicks:0,impressions:0,ctr:0,position:0},daily:daily.rows||[],queries:queries.rows||[],pages:pages.rows||[],note:'Final Web Search data, ending three days ago in Pacific time. Query/page tables contain up to 1,000 rows; Google may omit anonymized queries. Average position is Search Console average, not a fixed-location keyword rank.'};
 }
+
+export function searchMonths(date=new Date()){
+ const end=searchDates(30,date).endDate;
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit'}).formatToParts(date).map(part=>[part.type,part.value]));
+ const month=new Date(parts.year+'-'+parts.month+'-01T00:00:00Z');
+ month.setUTCMonth(month.getUTCMonth()-11);
+ return Array.from({length:12},()=>{
+  const startDate=month.toISOString().slice(0,10);
+  month.setUTCMonth(month.getUTCMonth()+1);
+  const lastDate=new Date(month.getTime()-86400000).toISOString().slice(0,10);
+  const endDate=lastDate<end?lastDate:end;
+  return {month:startDate.slice(0,7),startDate,endDate:endDate>=startDate?endDate:null,partial:endDate<lastDate};
+ });
+}
+
+export async function getSearchHistory(env,row,reference){
+ const months=searchMonths(),available=months.filter(month=>month.endDate);
+ const request=await searchRequest(env,row);
+ const url='https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(row.site_url)+'/searchAnalytics/query';
+ const query=(startDate,endDate,extra={})=>request(url,{startDate,endDate,type:'web',dataState:'final',dimensions:['query'],rowLimit:100,...extra});
+ const top=await query(available[0].startDate,available.at(-1).endDate,{rowLimit:30});
+ const terms=new Map(),escaped=[];
+ for(const [term,tracked] of [...(reference?.rows||[]).map(([term])=>[term,true]),...(top.rows||[]).map(item=>[item.keys?.[0],false])]){
+  if(typeof term!=='string'||!term.trim())continue;
+  const key=term.toLowerCase();
+  if(terms.has(key))continue;
+  const literal=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  if(terms.size>=100||escaped.join('|').length+literal.length+10>3900)continue;
+  escaped.push(literal);
+  terms.set(key,{term,tracked,positions:Array(12).fill(null)});
+ }
+ const filter={dimensionFilterGroups:[{filters:[{dimension:'query',operator:'includingRegex',expression:'(?i)^('+escaped.join('|')+')$'}]}]};
+ if(terms.size){
+  for(let start=0;start<months.length;start+=3){
+   await Promise.all(months.slice(start,start+3).map(async(month,offset)=>{
+    if(!month.endDate)return;
+    const report=await query(month.startDate,month.endDate,filter);
+    for(const item of report.rows||[]){
+     const target=terms.get(item.keys?.[0]?.toLowerCase());
+     if(target&&item.impressions>0&&Number.isFinite(item.position)){
+      target.positions[start+offset]=item.position;
+     }
+    }
+   }));
+  }
+ }
+ return {months,terms:[...terms.values()],referenceDate:reference?.date||null,trackedCount:reference?.rows.length||0};
+}

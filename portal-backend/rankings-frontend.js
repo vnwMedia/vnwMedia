@@ -9,6 +9,18 @@ async function renderSeo(seq) {
   if (search.status === 'fulfilled') renderSearch(search.value);
   else $('#report').innerHTML = '<article class="card"><h2>Search Console</h2><p>' + esc(search.reason.message) + '</p></article>';
 
+  if (search.status === 'fulfilled') {
+    const history = document.createElement('article');
+    history.className = 'card';
+    history.innerHTML = '<h2>12-month Search Console keyword history</h2><p>Loading monthly search positions…</p>';
+    $('#report').prepend(history);
+    api(path + '/search-history').then(data => {
+      if (seq === state.sequence) showSearchHistory(history, data);
+    }).catch(error => {
+      if (seq === state.sequence) history.querySelector('p').textContent = error.message;
+    });
+  }
+
   const panel = document.createElement('article');
   panel.className = 'card';
   $('#report').prepend(panel);
@@ -76,6 +88,7 @@ function showKeywordRankings(panel, months) {
   ).join('');
   panel.insertAdjacentHTML('beforeend', `
     <p>Latest available report: ${dateLabel(latestReport.month)} · ${latestReport.rows.length} keywords · ${dateLabel(months[0].month)} to ${dateLabel(latest.month)}</p>
+    <div data-rank-year></div>
     <div class="portal-form"><label>Report month<select id="rank-month">${monthOptions}</select></label>
     <label>Compare with<select id="rank-baseline">${monthOptions}</select></label>
     <label>Filter keywords<input id="rank-filter" type="search" placeholder="Search tracked keywords"></label></div>
@@ -91,6 +104,12 @@ function showKeywordRankings(panel, months) {
   const keyword = panel.querySelector('#rank-keyword');
   const numeric = rank => /^[1-9]\d*$/.test(rank ?? '');
   const position = value => value === undefined ? 'Not in report' : value === null ? 'No rank recorded' : '#' + String(value).replaceAll(' & ', ' & #');
+  renderYearPositions(panel.querySelector('[data-rank-year]'), {
+    dates: months.map(month => ({label: dateLabel(month.month), detail: month.date || 'Awaiting report'})),
+    terms: [...allKeywords].map(([key, term]) => ({term, positions: lookup.map(map => map.get(key))})),
+    display: position,
+    label: 'Exact report positions',
+  });
   baseline.value = months.at(-2)?.month || latest.month;
   keyword.value = keyFor(latestReport.rows[0][0]);
   function compare() {
@@ -152,4 +171,66 @@ function showKeywordRankings(panel, months) {
   });
   compare();
   trend();
+}
+
+
+function showSearchHistory(panel, {months, terms, referenceDate, trackedCount}) {
+  panel.querySelector('p').textContent = 'Monthly average position from finalized Google Web Search data. Lower is better. A dash means Google supplied no position for that query and month.';
+  const reference = document.createElement('p');
+  reference.className = 'fine';
+  const tracked = terms.filter(term => term.tracked);
+  const matched = tracked.filter(term => term.positions.some(position => position !== null)).length;
+  reference.textContent = referenceDate
+    ? 'Keyword reference: workbook snapshot ' + referenceDate + '. Google returned positions for ' + matched + ' of ' + tracked.length + ' checked workbook keywords. The workbook’s ranks are shown in the report table only when they fall within the reporting year.'
+    : 'Showing top queries by Search Console clicks for the displayed period.';
+  if (tracked.length < trackedCount) reference.textContent += ' The keyword comparison is limited to ' + tracked.length + ' workbook terms.';
+  panel.append(reference);
+  const body = document.createElement('div');
+  panel.append(body);
+  renderYearPositions(body, {
+    dates: months.map(month => ({
+      label: new Intl.DateTimeFormat('en-US', {month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(month.startDate+'T00:00:00Z')),
+      detail: month.endDate ? month.startDate.slice(5) + ' to ' + month.endDate.slice(5) : 'Awaiting data',
+      partial: month.partial,
+    })),
+    terms,
+    display: value => value === null ? '—' : value.toFixed(1),
+    label: 'Average position by month',
+    showSource: !!referenceDate,
+  });
+}
+
+function renderYearPositions(target, {dates, terms, display, label, showSource=false}) {
+  const number = value => value !== null && value !== undefined && /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : null;
+  function movement(before, after) {
+    const prior = number(before), current = number(after);
+    if (prior === null || current === null) return '';
+    const delta = Math.round((prior - current) * 10) / 10;
+    if (delta === 0) return '<small>Same</small>';
+    const direction = delta > 0 ? 'Up' : 'Down';
+    return '<small style="color:' + (delta > 0 ? '#14633c' : '#ab2e35') + '">' + direction + ' ' + Math.abs(delta) + '</small>';
+  }
+  const source = showSource ? '<th scope="col">Source</th>' : '';
+  target.innerHTML = `<div class="portal-form"><label>Find a keyword<input type="search" placeholder="Filter this year’s table"></label></div>
+    <p class="fine">Each Up or Down label compares with the preceding month. Period change compares the first and last available complete months. Scroll across to see all dates.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(label)}">
+    <table style="min-width:1250px"><caption style="text-align:left;padding:.5rem 0">${esc(label)}</caption>
+    <thead><tr><th scope="col">Keyword</th>${source}${dates.map(date =>
+      '<th scope="col" style="white-space:nowrap">' + esc(date.label) + '<br><small>' + esc(date.detail) + (date.partial ? ' · Partial' : '') + '</small></th>'
+    ).join('')}<th scope="col">Period change</th></tr></thead><tbody></tbody></table></div>`;
+  const input = target.querySelector('input');
+  const tbody = target.querySelector('tbody');
+  const render = () => {
+    tbody.innerHTML = terms.filter(({term}) => term.toLowerCase().includes(input.value.trim().toLowerCase())).map(({term, tracked, positions}) => {
+      const comparable = positions.filter((value,i) => !dates[i].partial && number(value) !== null);
+      const change = comparable.length > 1 ? movement(comparable[0], comparable.at(-1)) : '';
+      return '<tr><th scope="row">' + esc(term) + '</th>' +
+        (showSource ? '<td>' + (tracked ? 'Workbook keyword' : 'Search Console query') + '</td>' : '') +
+        positions.map((value, i) => '<td style="white-space:nowrap">' + esc(display(value)) +
+          (i && !dates[i].partial && !dates[i-1].partial ? '<br>' + movement(positions[i-1], value) : '') + '</td>').join('') +
+        '<td>' + (change || '—') + '</td></tr>';
+    }).join('') || '<tr><td colspan="' + (dates.length + (showSource ? 3 : 2)) + '">No matching queries or keywords.</td></tr>';
+  };
+  input.addEventListener('input', render);
+  render();
 }

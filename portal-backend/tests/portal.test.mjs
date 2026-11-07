@@ -199,3 +199,31 @@ test('account migration preserves the existing property and grant when verificat
   }finally{globalThis.fetch=originalFetch;}
  }
 });
+
+test('Search Console yearly history matches workbook keywords and preserves missing months',async()=>{
+ const env=await setup();
+ const cipher=await encrypt('search-alpha',env.TOKEN_ENCRYPTION_KEY,'alpha');
+ await env.DB.prepare('INSERT INTO search_connections VALUES(?,?,?,?,?,?)').bind('alpha','sc-domain:alpha.example',cipher,'vnwinecoor@vnwmedia.com','connected',now()).run();
+ await env.DB.prepare('INSERT INTO keyword_ranking_months VALUES(?,?,?)').bind('alpha','2020-02',JSON.stringify({month:'2020-02',date:'2020-02-29',rows:[['design (nj)',null],['missing query',null]]})).run();
+ const requests=[];
+ mockGoogle(async(url,options)=>{
+  if(url.endsWith('/token'))return Response.json({access_token:'access'});
+  assert(url.includes('sc-domain%3Aalpha.example'));
+  const query=JSON.parse(options.body);
+  requests.push(query);
+  return Response.json({rows:[{keys:[query.dimensionFilterGroups?'design (nj)':'top query'],impressions:4,position:8.25}]});
+ });
+ try{
+  assert.equal((await worker.fetch(request('/api/workspaces/alpha/search-history','bob'),env)).status,404);
+  const response=await worker.fetch(request('/api/workspaces/alpha/search-history'),env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.months.length,12);
+  assert.equal(result.referenceDate,'2020-02-29');
+  assert.equal(result.terms[0].tracked,true);
+  assert(result.terms[0].positions.includes(8.25));
+  assert(result.terms[1].positions.every(position=>position===null));
+  assert(result.terms.some(term=>term.term==='top query'&&!term.tracked));
+  assert(requests[1].dimensionFilterGroups[0].filters[0].expression.includes('design \\(nj\\)'));
+ }finally{globalThis.fetch=originalFetch;}
+});

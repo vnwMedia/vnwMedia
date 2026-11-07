@@ -2,7 +2,7 @@ import {DRIVE_SCOPE,syncDrive,syncDueDrive,verifyDriveSource} from './drive-repo
 import { parseRankings } from './keyword-rankings.mjs';
 import {now,fail,random,hash,cookie,setCookie,sameOrigin,session,admin,workspaceAccess,encrypt,body,limit,audit} from './security.mjs';
 import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,getAnalytics} from './google.mjs';
-import {SEARCH_SCOPE,searchRequest,getSearchReport} from './search-console.mjs';
+import {SEARCH_SCOPE,searchRequest,getSearchReport,getSearchHistory} from './search-console.mjs';
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
 const reportingEmail='vnwinecoor@vnwmedia.com';
 const json=(data,status=200)=>Response.json(data,{status});
@@ -115,7 +115,7 @@ async function route(req,env) {
    await env.DB.prepare('INSERT INTO workspaces(id,name) VALUES(?,?)').bind(id,name).run();await audit(env,user,id,'workspace_created');
    return json({id,name},201);
   }
-  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
+  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-history|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
   if(!match) fail(404,'not_found');
   const [,id,action,memberId]=match;
   await workspaceAccess(env,user,id);
@@ -168,6 +168,13 @@ async function route(req,env) {
   if(action==='search-connection'&&req.method==='GET') {
    const row=await env.DB.prepare('SELECT site_url,status,google_email FROM search_connections WHERE workspace_id=?').bind(id).first();
    return json({connected:!!row?.site_url,siteUrl:row?.site_url||null,status:row?.status||'not_connected',...(user.is_admin===1?{googleEmail:row?.google_email||null}:{})});
+  }
+  if(action==='search-history'&&req.method==='GET') {
+   await limit(env,'search-history:'+user.id+':'+id,6);
+   const row=await env.DB.prepare('SELECT * FROM search_connections WHERE workspace_id=?').bind(id).first();
+   if(!row?.site_url)fail(409,'search_not_connected');
+   const report=await env.DB.prepare('SELECT snapshot FROM keyword_ranking_months WHERE workspace_id=? AND month<=? ORDER BY month DESC LIMIT 1').bind(id,new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit'}).format(new Date())).first();
+   return json(await getSearchHistory(env,row,report?JSON.parse(report.snapshot):null));
   }
   if(action==='search'&&req.method==='GET') {
    await limit(env,'search:'+user.id+':'+id,12);
