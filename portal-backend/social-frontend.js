@@ -75,8 +75,8 @@ function renderTiktokCard(report,canConnect,url){
  }).join(''):'';
  return `<article class="card${live?' social-meta-card':''}">${cardHead('TikTok','Public video views, likes, comments and shares.',live?'LIVE DATA':'AUTHORIZATION PENDING')}
   <p id="tiktok-status" role="status">${esc(error|| (live?`@vnwmedia · Updated ${new Date(report.fetchedAt).toLocaleString()}`:'Authorize @vnwmedia to load video reporting.'))}</p>
+  ${canConnect?`<button id="tiktok-connect" class="pill ${live?'pill-outline':'pill-blue'}" type="button">${live?'Reconnect TikTok':'Authorize TikTok'}</button>`:''}
   ${live?`<p>Totals for up to 20 recent public videos, independent of the Meta date filter.</p><div class="table-wrap"><table><thead><tr><th>Video</th><th>Published</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th></tr></thead><tbody>${rows||'<tr><td colspan="6">TikTok returned no public videos.</td></tr>'}</tbody></table></div>`:''}
-  ${canConnect&&!live?'<button id="tiktok-connect" class="pill pill-blue" type="button">Authorize TikTok</button>':''}
   <p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open TikTok channel ↗</a></p></article>`;
 }
 
