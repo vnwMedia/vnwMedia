@@ -139,7 +139,7 @@ async function route(req,env) {
    const channels=socialChannels[id]||{};
    if(id!==agencyWorkspaceId||!env.META_VNW_PAGE_TOKEN||!env.META_GRAPH_VERSION)return json({channels});
    await limit(env,'social:'+user.id+':'+id,12);
-   return json({channels,meta:await getMetaReport(env)});
+   return json({channels,meta:await getMetaReport(env,url.searchParams.get('start'),url.searchParams.get('end'))});
   }
   if(action==='keyword-rankings'&&req.method==='GET') {
    const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});

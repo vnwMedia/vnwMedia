@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import worker from '../worker.mjs';
 import {hash,now,encrypt,decrypt,b64,random} from '../security.mjs';
 import {verifyIdentity,reportRequests} from '../google.mjs';
+import {metaRanges} from '../meta-report.mjs';
 class D1 {
  constructor(){this.sql=new DatabaseSync(':memory:');this.sql.exec(readFileSync(new URL('../migrations/0001_portal.sql',import.meta.url),'utf8'));}
  prepare(query){const stmt=this.sql.prepare(query);let args=[];return {bind(...values){args=values;return this;},async first(){return stmt.get(...args)||null;},async all(){return {results:stmt.all(...args)};},async run(){return {meta:stmt.run(...args)};}};}
@@ -44,7 +45,15 @@ test('social reporting returns only the channels assigned to the authorized work
   assert.equal(url.searchParams.has('access_token'),false);
   reads.push(url.pathname);
   if(url.pathname.endsWith('/published_posts'))return Response.json({data:[{shares:{count:9}}]});
-  if(url.pathname.endsWith('/insights'))return Response.json({data:[{name:'page_media_view',values:[{value:30,end_time:'2026-11-06T08:00:00+0000'}]}]});
+  if(url.pathname.endsWith('/insights')){
+   if(url.pathname.includes('/123/'))return Response.json({data:[
+    {name:'reach',total_value:{value:42}},{name:'total_interactions',total_value:{value:12}},
+    {name:'follows_and_unfollows',total_value:{breakdowns:[{dimension_keys:['follow_type'],results:[{dimension_values:['FOLLOWER'],value:3},{dimension_values:['NON_FOLLOWER'],value:1}]}]}}
+   ]});
+   const since=Number(url.searchParams.get('since')),until=Number(url.searchParams.get('until'));
+   const values=Array.from({length:(until-since)/86400},(_,index)=>({value:30,end_time:new Date((since+(index+1)*86400)*1000).toISOString()}));
+   return Response.json({data:[{name:'page_media_view',values},{name:'page_total_media_view_unique',values}]});
+  }
   if(url.pathname.endsWith('/media'))return Response.json({data:[{like_count:12,comments_count:2}]});
   if(url.searchParams.get('fields').includes('instagram_business_account'))return Response.json({id:'175860625844689',instagram_business_account:{id:'123',username:'vnwmediallc',followers_count:138}});
   return Response.json({id:'175860625844689',followers_count:1900});
@@ -56,9 +65,20 @@ test('social reporting returns only the channels assigned to the authorized work
   const {meta}=JSON.parse(result);
   assert.equal(meta.facebook.posts[0].shares,9);
   assert.equal(meta.facebook.views[0].total,30);
+  assert.equal(meta.facebook.selected.reach,30);
+  assert.equal(meta.facebook.selected.followers,null);
   assert.equal(meta.instagram.posts[0].reactions,12);
+  assert.equal(meta.instagram.selected.followers,2);
   assert(!result.includes('test-page-token'));
  }finally{globalThis.fetch=originalFetch;}
+});
+test('Meta comparisons align prior-month dates and enforce the 30-day limit',()=>{
+ const now=new Date('2026-11-07T17:00:00Z');
+ const defaults=metaRanges(null,null,now);
+ assert.deepEqual([defaults.current.start,defaults.current.end,defaults.previous.start,defaults.previous.end],['2026-10-01','2026-10-30','2026-09-01','2026-09-30']);
+ const custom=metaRanges('2026-10-29','2026-11-03',now);
+ assert.deepEqual([custom.previous.start,custom.previous.end,custom.comparison],['2026-10-23','2026-10-28','Previous period']);
+ assert.throws(()=>metaRanges('2026-10-01','2026-10-31',now),/invalid_meta_range/);
 });
 function mockGoogle(handler){globalThis.fetch=handler;}
 function reports(){return {reports:[{rows:[{metricValues:[{value:'120'},{value:'80'},{value:'0.5'},{value:'6'}]}],metadata:{timeZone:'America/New_York',currencyCode:'USD'}},{rows:[{metricValues:[{value:'100'},{value:'70'},{value:'0.4'},{value:'4'}]}]},{rows:[{dimensionValues:[{value:'20261101'}],metricValues:[{value:'120'}]}]},{rows:[{dimensionValues:[{value:'Organic Search'}],metricValues:[{value:'120'}]}]},{rows:[{dimensionValues:[{value:'1'},{value:'12'}],metricValues:[{value:'120'}]}]}]};}

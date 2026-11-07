@@ -1,5 +1,7 @@
 async function renderSocial(seq){
- const {channels,meta}=await api('/api/workspaces/'+state.workspace.id+'/social');
+ const range=state.metaRange;
+ const query=range?.workspace===state.workspace.id?`?${new URLSearchParams({start:range.start,end:range.end})}`:'';
+ const {channels,meta}=await api('/api/workspaces/'+state.workspace.id+'/social'+query);
  if(seq!==state.sequence)return;
  const platforms={
   facebook:['Facebook','Page views, followers and recent post shares.'],
@@ -9,18 +11,45 @@ async function renderSocial(seq){
   youtube:['YouTube','Video views, engagement, watch time and subscriber activity.']
  };
  const keys=Object.keys(channels);
- $('#report').innerHTML='<div class="connection-grid">'+(keys.length?keys:['youtube','tiktok']).map(key=>{
+ $('#report').innerHTML=(meta?.current?renderSocialDates(meta):'')+'<div class="connection-grid">'+(keys.length?keys:['youtube','tiktok']).map(key=>{
   const [name,description]=platforms[key];
   const url=channels[key];
   const report=meta?.[key],unavailable=meta&&Object.hasOwn(meta,key)&&!report;
   const status=unavailable?'Meta could not return this report. Check the portal’s reporting access.':url?'Channel identified. Reporting authorization is pending.':'No channel assigned to this workspace.';
   const badge=report?'LIVE DATA':unavailable?'UNAVAILABLE':url?'AUTHORIZATION PENDING':'NOT CONNECTED';
-  return `<article class="card">${cardHead(name,description,badge)}${report?renderMetaPosts(key,report,meta.fetchedAt):`<p>${status}</p>`}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open ${name} channel ↗</a></p>`:''}</article>`;
+  return `<article class="card">${cardHead(name,description,badge)}${report?renderMetaPosts(key,report,meta):`<p>${status}</p>`}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open ${name} channel ↗</a></p>`:''}</article>`;
  }).join('')+'</div>';
+ $('#meta-date-range')?.addEventListener('submit',event=>{
+  event.preventDefault();
+  const data=new FormData(event.currentTarget),start=data.get('start'),end=data.get('end');
+  const days=(Date.parse(end)-Date.parse(start))/86400000+1;
+  if(!Number.isFinite(days)||days<1||days>30){$('#meta-date-message').textContent='Choose a date range of 1 to 30 days.';return;}
+  state.metaRange={workspace:state.workspace.id,start,end};
+  show('social');
+ });
+ $('#meta-date-reset')?.addEventListener('click',()=>{state.metaRange=null;show('social');});
  $('#notice').textContent='Private workspace · '+state.workspace.name+' · Social media';
 }
 
-function renderMetaPosts(platform,report,fetchedAt){
+function renderSocialDates(meta){
+ const dateInput=(name,label,value)=>`<label>${label}<input name="${name}" type="date" min="${esc(meta.earliest)}" max="${esc(meta.latest)}" value="${esc(value)}" required></label>`;
+ return `<article class="card" style="margin-bottom:16px">${cardHead('Compare social performance','Select up to 30 complete days. The default uses matching dates in the two most recent completed months.','META INSIGHTS')}<form class="portal-form" id="meta-date-range">${dateInput('start','Start date',meta.current.start)}${dateInput('end','End date',meta.current.end)}<div><button class="pill pill-blue" type="submit">Apply dates</button> <button class="pill pill-outline" id="meta-date-reset" type="button">Reset dates</button></div><p id="meta-date-message" role="status"></p></form><p>Selected ${esc(meta.current.start)} to ${esc(meta.current.end)} · ${esc(meta.comparison)} ${esc(meta.previous.start)} to ${esc(meta.previous.end)}</p></article>`;
+}
+
+function renderSocialComparison(report,facebook){
+ if(!report.selected||!report.prior)return '';
+ const format=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
+ const value=n=>Number.isFinite(n)?format.format(n):'Unavailable';
+ const rows=[['reach',facebook?'Average daily reach':'Accounts reached'],['followers','Net followers gained'],['engagement',facebook?'Post engagements':'Content interactions']].map(([key,name])=>{
+  const selected=report.selected[key],prior=report.prior[key];
+  const change=Number.isFinite(selected)&&Number.isFinite(prior)?selected-prior:null;
+  const percent=change!=null&&prior>0&&key!=='followers'?` (${change>0?'+':''}${format.format(change/prior*100)}%)`:'';
+  return `<tr><th scope="row">${name}</th><td class="number">${value(selected)}</td><td class="number">${value(prior)}</td><td class="number">${change==null?'—':`${change>0?'+':''}${value(change)}${percent}`}</td></tr>`;
+ });
+ return `<section style="margin-top:20px"><h3>Period comparison</h3><div class="table-wrap"><table><thead><tr><th>Metric</th><th class="number">Selected</th><th class="number">Prior</th><th class="number">Change</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="fine">${facebook?'Facebook reach is average daily unique viewers.':'Instagram reach is unique accounts over the selected range.'} Net followers are follows minus unfollows.</p></section>`;
+}
+
+function renderMetaPosts(platform,report,meta){
  const facebook=platform==='facebook',count=value=>value==null?'—':fmt(value);
  const columns=['Published','Post',...(facebook?['Shares']:['Likes','Comments'])];
  const rows=report.posts.map(post=>{
@@ -29,14 +58,14 @@ function renderMetaPosts(platform,report,fetchedAt){
   return `<tr><td>${esc(post.date?.slice(0,10)||'—')}</td><td>${link}</td>${facebook?`<td>${count(post.shares)}</td>`:`<td>${count(post.reactions)}</td><td>${count(post.comments)}</td>`}</tr>`;
  });
  const charts=facebook?renderFacebookCharts(report):renderInstagramCharts(report);
- return `<p>${count(report.followers)} followers · Updated ${esc(new Date(fetchedAt).toLocaleString())}</p>${charts}<details><summary>View recent posts</summary><div class="table-wrap"><table><thead><tr>${columns.map(column=>`<th>${column}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${columns.length}">No posts returned by Meta.</td></tr>`}</tbody></table></div></details>`;
+ return `<p>${count(report.followers)} current followers · Updated ${esc(new Date(meta.fetchedAt).toLocaleString())}</p>${renderSocialComparison(report,facebook)}${charts}<details><summary>View recent posts</summary><div class="table-wrap"><table><thead><tr>${columns.map(column=>`<th>${column}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${columns.length}">No posts returned by Meta.</td></tr>`}</tbody></table></div></details>`;
 }
 
 function renderFacebookCharts(report){
- const points=(report.views||[]).filter(day=>typeof day.end==='string'&&Number.isFinite(day.total))
-  .sort((a,b)=>a.end.localeCompare(b.end)).map(day=>({dimensions:[day.end.slice(0,10)],value:day.total}));
+ const points=(report.views||[]).filter(day=>typeof day.date==='string'&&Number.isFinite(day.total))
+  .sort((a,b)=>a.date.localeCompare(b.date)).map(day=>({dimensions:[day.date],value:day.total}));
  const total=points.reduce((sum,point)=>sum+point.value,0);
- return `<section style="margin-top:20px"><h3>Daily Facebook views</h3><p>${points.length?`${fmt(total)} views across ${points.length} reported days. Dates show the end of each Meta reporting period.`:'Meta returned no daily views for the last 28 days.'}</p>${points.length?trendChart(points):''}</section>`+
+ return `<section style="margin-top:20px"><h3>Daily Facebook views</h3><p>${points.length?`${fmt(total)} views across ${points.length} reported days in the selected range.`:'Meta returned no daily views for the selected dates.'}</p>${points.length?trendChart(points):''}</section>`+
  renderSocialRanking('Most shared Facebook posts',report.posts,post=>post.shares,'shares');
 }
 
