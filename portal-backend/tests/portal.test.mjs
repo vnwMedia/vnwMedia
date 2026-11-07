@@ -20,7 +20,7 @@ async function setup(){
 const request=(path,user='alice',method='GET',data,originHeader=origin)=>new Request(origin+path,{method,headers:{Cookie:'__Host-vnw-session='+user+'-token',...(method!=='GET'?{Origin:originHeader,'Content-Type':'application/json'}:{})},...(data!==undefined?{body:JSON.stringify(data)}:{})});
 async function connection(env,id,property){await env.DB.prepare('INSERT INTO analytics_connections VALUES(?,?,?,?,?,?)').bind(id,property,await encrypt('refresh-'+id,env.TOKEN_ENCRYPTION_KEY,id),'agency@example.com','connected',now()).run();}
 const originalFetch=globalThis.fetch;
-test('social reporting identifies Calvin’s channels only to authorized workspace members',async()=>{
+test('social reporting returns only the channels assigned to the authorized workspace',async()=>{
  const env=await setup(),id='6735f694-dd63-4ff6-a0af-38fdfa777e96';
  await env.DB.prepare('INSERT INTO workspaces VALUES(?,?)').bind(id,'Calvin Schwartz').run();
  await env.DB.prepare('INSERT INTO memberships VALUES(?,?)').bind(id,'bob').run();
@@ -29,6 +29,13 @@ test('social reporting identifies Calvin’s channels only to authorized workspa
  const report=await (await worker.fetch(request(path,'bob'),env)).json();
  assert.deepEqual(Object.keys(report.channels),['youtube','tiktok']);
  assert.deepEqual(await (await worker.fetch(request('/api/workspaces/alpha/social'),env)).json(),{channels:{}});
+ const agencyId='72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329';
+ await env.DB.prepare('INSERT INTO workspaces VALUES(?,?)').bind(agencyId,'vnwmedia.com').run();
+ const agencyPath='/api/workspaces/'+agencyId+'/social';
+ assert.equal((await worker.fetch(request(agencyPath,'bob'),env)).status,404);
+ const agency=await (await worker.fetch(request(agencyPath,'admin'),env)).json();
+ assert.deepEqual(Object.keys(agency.channels),['facebook','instagram','tiktok','linkedin','youtube']);
+ assert.equal(agency.channels.tiktok,'https://www.tiktok.com/@vnwmedia');
 });
 function mockGoogle(handler){globalThis.fetch=handler;}
 function reports(){return {reports:[{rows:[{metricValues:[{value:'120'},{value:'80'},{value:'0.5'},{value:'6'}]}],metadata:{timeZone:'America/New_York',currencyCode:'USD'}},{rows:[{metricValues:[{value:'100'},{value:'70'},{value:'0.4'},{value:'4'}]}]},{rows:[{dimensionValues:[{value:'20261101'}],metricValues:[{value:'120'}]}]},{rows:[{dimensionValues:[{value:'Organic Search'}],metricValues:[{value:'120'}]}]},{rows:[{dimensionValues:[{value:'1'},{value:'12'}],metricValues:[{value:'120'}]}]}]};}

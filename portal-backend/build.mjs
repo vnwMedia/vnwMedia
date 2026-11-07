@@ -6,12 +6,12 @@ rmSync(output,{recursive:true,force:true});mkdirSync(join(output,'client-login')
 let html=readFileSync(join(root,'client-login.html'),'utf8').replace('data-portal-mode="demo"','data-portal-mode="secure"');
 html=html.replace(/<link rel="canonical"[^>]+>/,'').replace(/<script defer src="site-clean-urls[^>]+><\/script>/,'').replace('<head>','<head><base href="/">');
 html=html.replace('href="index.html"','href="https://vnwmedia.net/"').replace('href="contact.html"','href="https://vnwmedia.net/contact/"');
-html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-social-1');
+html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-social-2');
 html=html.replace('<div class="nav-divider"></div>', '<button data-view="social"><span aria-hidden="true">▷</span> Social media</button><div class="nav-divider"></div>');
 writeFileSync(join(output,'client-login/index.html'),html);
 for(const file of ['client-portal.css','client-portal.js','site-buttons.css','site-buttons.js','assets/vnw-media-logo-646.webp','assets/vnwMedia-LogoBlk.png','assets/fonts/inter-latin.woff2','assets/fonts/fraunces-latin.woff2'])copyFileSync(join(root,file),join(output,file));
 let portalJS=readFileSync(join(root,'client-portal.js'),'utf8');
-portalJS=portalJS.replace("const titles={", "const titles={social:['Social media','Video performance across YouTube and TikTok.'],");
+portalJS=portalJS.replace("const titles={", "const titles={social:['Social media','See how your channels and content are performing.'],");
 portalJS=portalJS.replaceAll("['connections','admin'].includes(view)","['connections','admin','social'].includes(view)");
 portalJS=portalJS.replace("  if(view==='connections')", "  if(view==='social'){await renderSocial(seq);return;}\n  if(view==='connections')");
 portalJS=portalJS.replace("await renderConnections(seq);return;","await renderConnections(seq);if(!demo){await searchConnections(seq);if(seq===state.sequence)await adsConnections(seq);if(seq===state.sequence)await driveConnections(seq);}return;");

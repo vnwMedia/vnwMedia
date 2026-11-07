@@ -5,7 +5,19 @@ import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,ge
 import {SEARCH_SCOPE,searchRequest,getSearchReport,getSearchHistory} from './search-console.mjs';
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
 const reportingEmail='vnwinecoor@vnwmedia.com';
-const calvinWorkspaceId='6735f694-dd63-4ff6-a0af-38fdfa777e96';
+const socialChannels={
+ '6735f694-dd63-4ff6-a0af-38fdfa777e96':{
+  youtube:'https://www.youtube.com/channel/UC31IWC8K6msaKfBAVyfJuRQ',
+  tiktok:'https://www.tiktok.com/@earthood'
+ },
+ '72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329':{
+  facebook:'https://www.facebook.com/vnwmedia/',
+  instagram:'https://www.instagram.com/vnwmediallc/',
+  tiktok:'https://www.tiktok.com/@vnwmedia',
+  linkedin:'https://www.linkedin.com/company/vnw-media-llc',
+  youtube:'https://www.youtube.com/@vnwmedia'
+ }
+};
 const json=(data,status=200)=>Response.json(data,{status});
 const redirect=(path,cookies=[])=>{const headers=new Headers({Location:path});for(const c of cookies) headers.append('Set-Cookie',c);return new Response(null,{status:303,headers});};
 function configured(env) { return !!(env.DB&&env.GOOGLE_CLIENT_SECRET&&env.TOKEN_ENCRYPTION_KEY&&env.GOOGLE_CLIENT_ID&&!env.GOOGLE_CLIENT_ID.startsWith('REPLACE')&&env.PORTAL_ORIGIN?.startsWith('https://')&&!env.PORTAL_ORIGIN.includes('.invalid')); }
@@ -122,10 +134,7 @@ async function route(req,env) {
   await workspaceAccess(env,user,id);
   if(memberId&&action!=='members') fail(404,'not_found');
   if(action==='social'&&req.method==='GET') {
-   return json({channels:id===calvinWorkspaceId?{
-    youtube:'https://www.youtube.com/channel/UC31IWC8K6msaKfBAVyfJuRQ',
-    tiktok:'https://www.tiktok.com/@earthood'
-   }:{}});
+   return json({channels:socialChannels[id]||{}});
   }
   if(action==='keyword-rankings'&&req.method==='GET') {
    const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});
