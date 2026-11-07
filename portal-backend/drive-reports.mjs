@@ -26,10 +26,11 @@ export function snapshotFromSheets(sheets,currentMonth){
    const dates=rows[i].map((v,col)=>({date:reportDate(v),col})).filter(x=>x.date&&x.date.slice(0,7)<=currentMonth).sort((a,b)=>b.date.localeCompare(a.date));
    if(!dates.length)continue;
    const {date,col}=dates[0],data=[];
+   const numbered=keywordCol>0&&/^no\.?$/i.test(String(rows[i][keywordCol-1]??'').trim());
    for(const row of rows.slice(i+1)){
     const keyword=String(row[keywordCol]??'').trim();if(!keyword)continue;
-    // A numbered report row is required; totals/notes are never keywords.
-    if(keywordCol>0&&!/^\d+$/.test(String(row[keywordCol-1]??'').trim()))continue;
+    // Modern reports number their rows. Older Keywords Ranking sheets leave the first column empty.
+    if(numbered&&!/^\d+$/.test(String(row[keywordCol-1]??'').trim()))continue;
     const position=row[col]??'';
     data.push([date.slice(0,7),date,keyword,/^(?:N\/A|NA|Not ranked|--|—)$/i.test(String(position).trim())?'':position]);
    }
