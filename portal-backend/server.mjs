@@ -12,8 +12,9 @@ const publicRoot=fileURLToPath(new URL('./public/',import.meta.url));
 const contentTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml'};
 export function staticAssets(root=publicRoot){return {async fetch(request){
  try{let pathname=decodeURIComponent(new URL(request.url).pathname);if(pathname.endsWith('/'))pathname+='index.html';const file=resolve(root,'.'+pathname);
- if(!file.startsWith(resolve(root)+sep)||!contentTypes[extname(file)]||!(await stat(file)).isFile())return new Response('Not found',{status:404});
- return new Response(request.method==='HEAD'?null:await readFile(file),{headers:{'Content-Type':contentTypes[extname(file)]}});
+ const contentType=/^\/tiktok[a-zA-Z0-9]+\.txt$/.test(pathname)?'text/plain; charset=utf-8':contentTypes[extname(file)];
+ if(!file.startsWith(resolve(root)+sep)||!contentType||!(await stat(file)).isFile())return new Response('Not found',{status:404});
+ return new Response(request.method==='HEAD'?null:await readFile(file),{headers:{'Content-Type':contentType}});
  }catch{return new Response('Not found',{status:404});}
 }};}
 export function createApp(env){
