@@ -73,6 +73,29 @@ export async function discoverReports(read,root,client){
  }
  return files;
 }
+function reportCandidates(files,window){
+  // Filename year/month bounds avoid downloading older archives. Actual month is validated inside each workbook.
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const candidates=files.filter(f=>{const m=f.name.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i);if(!m)return false;const key=m[2]+'-'+String(months.findIndex(x=>x.toLowerCase()===m[1].toLowerCase())+1).padStart(2,'0');f.reportMonth=key;return key>=window.cutoff&&key<=window.current;});
+  const unique=new Set();for(const f of candidates){if(unique.has(f.reportMonth))fail(409,'drive_duplicate_reports');unique.add(f.reportMonth);}
+ return candidates;
+}
+async function readSnapshot(read,file,currentMonth){
+   if(Number(file.size)>5000000)fail(409,'drive_report_too_large');
+   const response=await read('files/'+encodeURIComponent(file.id)+'?alt=media&supportsAllDrives=true');
+   const chunks=[];let length=0;for await(const chunk of response.body){length+=chunk.length;if(length>5000000)fail(409,'drive_report_too_large');chunks.push(chunk);}
+   const sheets=await readXlsxFile(Buffer.concat(chunks));
+   const snapshot=snapshotFromSheets(sheets,currentMonth);
+   if(snapshot.month!==file.reportMonth)fail(409,'drive_report_month_mismatch');
+ return snapshot;
+}
+export async function verifyDriveSource(env,row){
+ const read=await driveReader(env,row),window=reportWindow();
+ const files=await discoverReports(read,row.folder_id,row.client_prefix);
+ const latest=reportCandidates(files,window).sort((a,b)=>b.reportMonth.localeCompare(a.reportMonth))[0];
+ if(!latest)fail(409,'drive_no_matching_reports');
+ await readSnapshot(read,latest,window.current);
+}
 export async function syncDrive(env,id,{force=false}={}){
  const t=now(),lease=crypto.randomUUID();
  const claimed=await env.DB.prepare("UPDATE drive_connections SET lease_id=?,lease_until=? WHERE workspace_id=? AND status='connected' AND folder_id IS NOT NULL AND lease_until<? AND next_check<=?").bind(lease,t+900,id,t,force?t+86400:t).run();
@@ -82,18 +105,10 @@ export async function syncDrive(env,id,{force=false}={}){
   const read=await driveReader(env,row),files=await discoverReports(read,row.folder_id,row.client_prefix),window=reportWindow();
   const saved=await env.DB.prepare('SELECT file_id,modified_time FROM drive_report_files WHERE workspace_id=?').bind(id).all();
   const seen=new Map(saved.results.map(x=>[x.file_id,x.modified_time]));let imported=0;
-  // Filename year/month bounds avoid downloading older archives. Actual month is validated inside each workbook.
-  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
-  const candidates=files.filter(f=>{const m=f.name.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i);if(!m)return false;const key=m[2]+'-'+String(months.findIndex(x=>x.toLowerCase()===m[1].toLowerCase())+1).padStart(2,'0');f.reportMonth=key;return key>=window.cutoff&&key<=window.current;});
-  const unique=new Set();for(const f of candidates){if(unique.has(f.reportMonth))fail(409,'drive_duplicate_reports');unique.add(f.reportMonth);}
+  const candidates=reportCandidates(files,window);
   for(const file of candidates.sort((a,b)=>a.reportMonth.localeCompare(b.reportMonth))){
    if(seen.get(file.id)===file.modifiedTime)continue;
-   if(Number(file.size)>5000000)fail(409,'drive_report_too_large');
-   const response=await read('files/'+encodeURIComponent(file.id)+'?alt=media&supportsAllDrives=true');
-   const chunks=[];let length=0;for await(const chunk of response.body){length+=chunk.length;if(length>5000000)fail(409,'drive_report_too_large');chunks.push(chunk);}
-   const sheets=await readXlsxFile(Buffer.concat(chunks));
-   const snapshot=snapshotFromSheets(sheets,window.current);
-   if(snapshot.month!==file.reportMonth)fail(409,'drive_report_month_mismatch');
+   const snapshot=await readSnapshot(read,file,window.current);
    snapshot.source={provider:'google-drive',fileId:file.id,name:file.name,modifiedTime:file.modifiedTime};
    // Lease and token are checked before each atomic import; reconnect/disconnect cannot redirect a running job.
    const active=await env.DB.prepare('SELECT lease_id FROM drive_connections WHERE workspace_id=? AND lease_id=? AND refresh_cipher=? AND lease_until>?').bind(id,lease,row.refresh_cipher,now()).first();if(!active)fail(409,'drive_sync_changed');

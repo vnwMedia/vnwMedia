@@ -75,7 +75,7 @@ test('Search Console enforces tenant and admin boundaries, fixed site assignment
  assert.equal(env.DB.sql.prepare('SELECT site_url FROM search_connections').get().site_url,'https://alpha.example/');
  }finally{globalThis.fetch=originalFetch;}
 });
-test('Search Console OAuth requests readonly scope and agency account hint',async()=>{const env=await setup();const result=await worker.fetch(request('/api/workspaces/alpha/search-authorize','admin','POST',{}),env);assert.equal(result.status,200);const url=new URL((await result.json()).url);assert(url.searchParams.get('scope').includes('webmasters.readonly'));assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert(!url.searchParams.get('scope').includes('analytics'));});
+test('Search Console OAuth requests readonly scope and agency account hint',async()=>{const env=await setup();const result=await worker.fetch(request('/api/workspaces/alpha/search-authorize','admin','POST',{}),env);assert.equal(result.status,200);const url=new URL((await result.json()).url);assert(url.searchParams.get('scope').includes('webmasters.readonly'));assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');assert(!url.searchParams.get('scope').includes('analytics'));});
 test('Ads reports enforce tenant boundaries and use only assigned customer with search-only requests',async()=>{
  const env=await setup();await env.DB.prepare('INSERT INTO ads_connections VALUES(?,?,?,?,?,?)').bind('alpha','3636253565',await encrypt('ads-alpha',env.TOKEN_ENCRYPTION_KEY,'alpha'),'vnwmedia.seo@gmail.com','connected',now()).run();
  assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads','bob'),env)).status,404);
@@ -92,7 +92,7 @@ test('Ads reports enforce tenant boundaries and use only assigned customer with 
  mockGoogle(async url=>url.endsWith('/token')?Response.json({access_token:'ads-access'}):Response.json({error:{details:[]}},{status:403}));assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads-customer','admin','POST',{customerId:'999-999-9999'}),env)).status,409);assert.equal(env.DB.sql.prepare('SELECT customer_id FROM ads_connections').get().customer_id,'3636253565');
  }finally{globalThis.fetch=originalFetch;}
 });
-test('Ads OAuth hints agency account and requests the Google Ads scope separately',async()=>{const env=await setup();const response=await worker.fetch(request('/api/workspaces/alpha/ads-authorize','admin','POST',{}),env);assert.equal(response.status,200);const url=new URL((await response.json()).url);assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert(url.searchParams.get('scope').includes('/auth/adwords'));assert(!url.searchParams.get('scope').includes('analytics'));});
+test('Ads OAuth hints agency account and requests the Google Ads scope separately',async()=>{const env=await setup();const response=await worker.fetch(request('/api/workspaces/alpha/ads-authorize','admin','POST',{}),env);assert.equal(response.status,200);const url=new URL((await response.json()).url);assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');assert(url.searchParams.get('scope').includes('/auth/adwords'));assert(!url.searchParams.get('scope').includes('analytics'));});
 
 test('ranking imports preserve blank and multiple positions and stay within the assigned workspace', async () => {
  const env = await setup();
@@ -151,5 +151,47 @@ test('Drive authorization and controls are admin-only and tenant bound',async()=
  }
  const response=await worker.fetch(request('/api/workspaces/alpha/drive-authorize','admin','POST',{}),env);
  assert.equal(response.status,200);const url=new URL((await response.json()).url);
- assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert.match(url.searchParams.get('scope'),/drive.readonly/);assert(!url.searchParams.get('scope').includes('drive.file'));
+ assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');assert.match(url.searchParams.get('scope'),/drive.readonly/);assert(!url.searchParams.get('scope').includes('drive.file'));
+});
+
+test('account migration preserves the existing property and grant when verification fails',async()=>{
+ const env=await setup();
+ await connection(env,'alpha','123');
+ env.DB.sql.prepare("UPDATE analytics_connections SET google_email=? WHERE workspace_id='alpha'").run('vnwmedia.seo@gmail.com');
+ const read=()=>env.DB.sql.prepare("SELECT * FROM analytics_connections WHERE workspace_id='alpha'").get();
+ const previous=read();
+ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const kid=random(),jwk=await crypto.subtle.exportKey('jwk',pair.publicKey);
+ const encode=x=>b64(new TextEncoder().encode(JSON.stringify(x)));
+ for(const allowed of [false,true]){
+  const start=await worker.fetch(request('/api/workspaces/alpha/authorize','admin','POST',{}),env);
+  const url=new URL((await start.json()).url);
+  const email='vnwinecoor@vnwmedia.com';
+  const claims={iss:'https://accounts.google.com',aud:env.GOOGLE_CLIENT_ID,sub:email,email,email_verified:true,iat:now(),exp:now()+300,nonce:url.searchParams.get('nonce')};
+  const text=encode({alg:'RS256',kid})+'.'+encode(claims);
+  const token=text+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(text)));
+  mockGoogle(async(target,options)=>{
+   if(target.endsWith('/token')){
+    if(new URLSearchParams(options.body).get('grant_type')==='refresh_token')return Response.json({access_token:'new-access'});
+    return Response.json({id_token:token,refresh_token:'new-refresh',scope:'https://www.googleapis.com/auth/analytics.readonly'});
+   }
+   if(target.includes('properties/123:batchRunReports')){
+    assert.equal(options.headers.Authorization,'Bearer new-access');
+    return allowed?Response.json(reports()):Response.json({}, {status:403});
+   }
+   return Response.json({keys:[{...jwk,kid,alg:'RS256',use:'sig'}]});
+  });
+  try{
+   const callback=origin+'/auth/google/callback?state='+url.searchParams.get('state')+'&code=authorization-code';
+   const cookies=start.headers.get('Set-Cookie').split(';')[0]+'; __Host-vnw-session=admin-token';
+   const result=await worker.fetch(new Request(callback,{headers:{Cookie:cookies}}),env);
+   if(!allowed){assert.equal(result.status,409);assert.deepEqual(read(),previous);}
+   else{
+    assert.equal(result.status,303);
+    assert.equal(read().property_id,'123');
+    assert.equal(read().google_email,email);
+    assert.equal(await decrypt(read().refresh_cipher,env.TOKEN_ENCRYPTION_KEY,'alpha'),'new-refresh');
+   }
+  }finally{globalThis.fetch=originalFetch;}
+ }
 });

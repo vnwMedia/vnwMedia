@@ -1,9 +1,10 @@
-import {DRIVE_SCOPE,syncDrive,syncDueDrive} from './drive-reports.mjs';
+import {DRIVE_SCOPE,syncDrive,syncDueDrive,verifyDriveSource} from './drive-reports.mjs';
 import { parseRankings } from './keyword-rankings.mjs';
 import {now,fail,random,hash,cookie,setCookie,sameOrigin,session,admin,workspaceAccess,encrypt,body,limit,audit} from './security.mjs';
 import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,getAnalytics} from './google.mjs';
 import {SEARCH_SCOPE,searchRequest,getSearchReport} from './search-console.mjs';
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
+const reportingEmail='vnwinecoor@vnwmedia.com';
 const json=(data,status=200)=>Response.json(data,{status});
 const redirect=(path,cookies=[])=>{const headers=new Headers({Location:path});for(const c of cookies) headers.append('Set-Cookie',c);return new Response(null,{status:303,headers});};
 function configured(env) { return !!(env.DB&&env.GOOGLE_CLIENT_SECRET&&env.TOKEN_ENCRYPTION_KEY&&env.GOOGLE_CLIENT_ID&&!env.GOOGLE_CLIENT_ID.startsWith('REPLACE')&&env.PORTAL_ORIGIN?.startsWith('https://')&&!env.PORTAL_ORIGIN.includes('.invalid')); }
@@ -15,10 +16,10 @@ async function beginOAuth(req,env,purpose,user=null,workspaceId=null) {
  await env.DB.prepare('INSERT INTO oauth_attempts(state_hash,browser_hash,verifier,nonce,purpose,session_hash,workspace_id,expires) VALUES(?,?,?,?,?,?,?,?)').bind(await hash(state),await hash(browser),verifier,nonce,purpose,user?.sessionHash||null,workspaceId,expiry).run();
  const url=new URL('https://accounts.google.com/o/oauth2/v2/auth');
  const params={client_id:env.GOOGLE_CLIENT_ID,redirect_uri:env.PORTAL_ORIGIN+'/auth/google/callback',response_type:'code',scope:'openid email',state,nonce,code_challenge:await hash(verifier),code_challenge_method:'S256',prompt:'select_account'};
- if(purpose==='analytics') Object.assign(params,{login_hint:'vnwmedia.seo@gmail.com',scope:'openid email '+ANALYTICS_SCOPE,access_type:'offline',prompt:'consent select_account'});
- if(purpose==='search') Object.assign(params,{scope:'openid email '+SEARCH_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:'vnwmedia.seo@gmail.com'});
- if(purpose==='drive') Object.assign(params,{scope:'openid email '+DRIVE_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:'vnwmedia.seo@gmail.com'});
- if(purpose==='ads') Object.assign(params,{scope:'openid email '+ADS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:'vnwmedia.seo@gmail.com'});
+ if(purpose==='analytics') Object.assign(params,{login_hint:reportingEmail,scope:'openid email '+ANALYTICS_SCOPE,access_type:'offline',prompt:'consent select_account'});
+ if(purpose==='search') Object.assign(params,{scope:'openid email '+SEARCH_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+ if(purpose==='drive') Object.assign(params,{scope:'openid email '+DRIVE_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+ if(purpose==='ads') Object.assign(params,{scope:'openid email '+ADS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
  url.search=new URLSearchParams(params).toString();return redirect(url.href,[setCookie('__Host-vnw-oauth',browser,600)]);
 }
 async function callback(req,env,url) {
@@ -45,42 +46,45 @@ async function callback(req,env,url) {
  const user=await session(req,env);admin(user);
  if(user.sessionHash!==attempt.session_hash) fail(403,'oauth_session_changed');
  await workspaceAccess(env,user,attempt.workspace_id);
- if(attempt.purpose==='drive') {
-  const running=await env.DB.prepare('SELECT lease_until FROM drive_connections WHERE workspace_id=?').bind(attempt.workspace_id).first();if(running?.lease_until>now())fail(409,'drive_sync_running');
-  if(identity.email.toLowerCase()!=='vnwmedia.seo@gmail.com')fail(403,'agency_account_required');
-  if(!tokens.scope?.split(' ').includes(DRIVE_SCOPE))fail(403,'drive_consent_required');
-  if(!tokens.refresh_token)fail(409,'offline_access_required');
-  const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,attempt.workspace_id);
-  await env.DB.prepare("INSERT INTO drive_connections(workspace_id,refresh_cipher,google_email,status) VALUES(?,?,?,'connected') ON CONFLICT(workspace_id) DO UPDATE SET refresh_cipher=excluded.refresh_cipher,google_email=excluded.google_email,status='connected',lease_id=NULL,lease_until=0,next_check=0").bind(attempt.workspace_id,cipher,identity.email).run();
-  await audit(env,user,attempt.workspace_id,'drive_authorized');
-  return redirect('/client-login/?workspace='+encodeURIComponent(attempt.workspace_id),[cleared]);
+ const id=attempt.workspace_id;
+ const purpose=attempt.purpose;
+ const connectionTypes={
+  analytics:['analytics_connections',ANALYTICS_SCOPE,'property_id'],
+  search:['search_connections',SEARCH_SCOPE,'site_url'],
+  ads:['ads_connections',ADS_SCOPE,'customer_id'],
+  drive:['drive_connections',DRIVE_SCOPE,'folder_id']
+ };
+ const [table,scope,resource]=connectionTypes[purpose];
+ if(identity.email.toLowerCase()!==reportingEmail)fail(403,'agency_account_required');
+ if(!tokens.scope?.split(' ').includes(scope))fail(403,purpose+'_consent_required');
+ if(!tokens.refresh_token)fail(409,'offline_access_required');
+ const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,id);
+ const existing=await env.DB.prepare(`SELECT * FROM ${table} WHERE workspace_id=?`).bind(id).first();
+ if(existing){
+  const candidate={...existing,refresh_cipher:cipher,google_email:identity.email,status:'connected'};
+  if(existing[resource]){
+   if(purpose==='analytics')await getAnalytics(env,candidate,30);
+   if(purpose==='search')await getSearchReport(env,candidate,30);
+   if(purpose==='ads'){
+    const report=await getAdsReport(env,candidate,30);
+    if(report.callsError)fail(502,report.callsError);
+   }
+   if(purpose==='drive')await verifyDriveSource(env,candidate);
+  }else if(existing.google_email.toLowerCase()!==reportingEmail){
+   // An unassigned legacy connection has no report against which to verify a replacement.
+   fail(409,'report_source_required');
+  }
+  const update=purpose==='drive'
+   ? env.DB.prepare('UPDATE drive_connections SET refresh_cipher=?,google_email=?,status=?,next_check=0 WHERE workspace_id=? AND refresh_cipher=? AND folder_id=? AND client_prefix=? AND lease_until<?').bind(cipher,identity.email,'connected',id,existing.refresh_cipher,existing.folder_id,existing.client_prefix,now())
+   : env.DB.prepare(`UPDATE ${table} SET refresh_cipher=?,google_email=?,status=?,updated_at=? WHERE workspace_id=? AND refresh_cipher=? AND (${resource}=? OR (${resource} IS NULL AND ? IS NULL))`).bind(cipher,identity.email,'connected',now(),id,existing.refresh_cipher,existing[resource],existing[resource]);
+  if(!(await update.run()).meta.changes)fail(409,'connection_changed');
+ }else if(purpose==='drive'){
+  await env.DB.prepare("INSERT INTO drive_connections(workspace_id,refresh_cipher,google_email,status) VALUES(?,?,?,'connected')").bind(id,cipher,identity.email).run();
+ }else{
+  await env.DB.prepare(`INSERT INTO ${table}(workspace_id,${resource},refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?)`).bind(id,cipher,identity.email,now()).run();
  }
- if(attempt.purpose==='search') {
-  if(identity.email.toLowerCase()!=='vnwmedia.seo@gmail.com') fail(403,'agency_account_required');
-  if(!tokens.scope?.split(' ').includes(SEARCH_SCOPE)) fail(403,'search_consent_required');
-  if(!tokens.refresh_token) fail(409,'offline_access_required');
-  const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,attempt.workspace_id);
-  await env.DB.prepare("INSERT INTO search_connections(workspace_id,site_url,refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?) ON CONFLICT(workspace_id) DO UPDATE SET site_url=NULL,refresh_cipher=excluded.refresh_cipher,google_email=excluded.google_email,status='connected',updated_at=excluded.updated_at").bind(attempt.workspace_id,cipher,identity.email,now()).run();
-  await audit(env,user,attempt.workspace_id,'search_authorized');
-  return redirect('/client-login/?workspace='+encodeURIComponent(attempt.workspace_id),[cleared]);
- }
- if(attempt.purpose==='ads') {
-  if(identity.email.toLowerCase()!=='vnwmedia.seo@gmail.com') fail(403,'agency_account_required');
-  if(!tokens.scope?.split(' ').includes(ADS_SCOPE)) fail(403,'ads_consent_required');
-  if(!tokens.refresh_token) fail(409,'offline_access_required');
-  const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,attempt.workspace_id);
-  await env.DB.prepare("INSERT INTO ads_connections(workspace_id,customer_id,refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?) ON CONFLICT(workspace_id) DO UPDATE SET customer_id=NULL,refresh_cipher=excluded.refresh_cipher,google_email=excluded.google_email,status='connected',updated_at=excluded.updated_at").bind(attempt.workspace_id,cipher,identity.email,now()).run();
-  await audit(env,user,attempt.workspace_id,'ads_authorized');
-  return redirect('/client-login/?workspace='+encodeURIComponent(attempt.workspace_id),[cleared]);
- }
- if(identity.email.toLowerCase()!=='vnwmedia.seo@gmail.com')fail(403,'agency_account_required');
- if(!tokens.scope?.split(' ').includes(ANALYTICS_SCOPE)) fail(403,'analytics_consent_required');
- if(!tokens.refresh_token) fail(409,'offline_access_required');
- const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,attempt.workspace_id);
- // Changing Google connection clears property assignment until it has been validated again.
- await env.DB.prepare("INSERT INTO analytics_connections(workspace_id,property_id,refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?) ON CONFLICT(workspace_id) DO UPDATE SET property_id=NULL,refresh_cipher=excluded.refresh_cipher,google_email=excluded.google_email,status='connected',updated_at=excluded.updated_at").bind(attempt.workspace_id,cipher,identity.email,now()).run();
- await audit(env,user,attempt.workspace_id,'analytics_authorized');
- return redirect('/client-login/?workspace='+encodeURIComponent(attempt.workspace_id),[cleared]);
+ await audit(env,user,id,purpose+'_authorized');
+ return redirect('/client-login/?workspace='+encodeURIComponent(id),[cleared]);
 }
 async function route(req,env) {
  const url=new URL(req.url),path=url.pathname;

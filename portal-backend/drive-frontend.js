@@ -3,7 +3,7 @@ async function driveConnections(seq){
  const base='/api/workspaces/'+state.workspace.id;
  const row=await api(base+'/drive-connection');if(seq!==state.sequence)return;
  const card=document.createElement('article');card.className='card';
- card.innerHTML='<h2>Automatic SEO reports · Google Drive</h2><p>Connect vnwmedia.seo@gmail.com. The portal checks daily for new monthly Excel SEO reports and imports the exact keyword positions into this workspace.</p><p>Invoices are excluded. Only the current month and preceding 11 months appear in the dashboard.</p><p><strong>'+esc(row.status==='not_connected'?'Not connected':row.status==='reauthorize'?'Reconnect Google Drive':'Google Drive authorized')+'</strong></p>'+
+ card.innerHTML='<h2>Automatic SEO reports · Google Drive</h2><p>Connect vnwinecoor@vnwmedia.com. The portal checks daily for new monthly Excel SEO reports and imports the exact keyword positions into this workspace.</p><p>Invoices are excluded. Only the current month and preceding 11 months appear in the dashboard.</p><p><strong>'+esc(row.status==='not_connected'?'Not connected':row.status==='reauthorize'?'Reconnect Google Drive':'Google Drive authorized')+'</strong></p>'+
  (row.last_check?'<p>Last checked: '+esc(new Date(row.last_check*1000).toLocaleString())+' · '+Number(row.last_imported||0)+' reports imported.</p>':'')+
  (row.last_error?'<p role="alert">Import needs attention: '+esc(row.last_error)+'. Existing reports remain available.</p>':'')+
  '<button class="pill pill-blue" data-drive-connect>Connect Google Drive</button>'+

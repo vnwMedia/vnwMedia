@@ -4,7 +4,7 @@ export const ADS_SCOPE='https://www.googleapis.com/auth/adwords';
 export const ADS_VERSION='v26';
 export async function adsReader(env,row){
  if(row.status!=='connected')fail(409,'google_reauthorization_required');
- if(row.google_email.toLowerCase()!=='vnwmedia.seo@gmail.com')fail(403,'agency_account_required');
+ if(!['vnwmedia.seo@gmail.com','vnwinecoor@vnwmedia.com'].includes(row.google_email.toLowerCase()))fail(403,'agency_account_required');
  const refresh=await decrypt(row.refresh_cipher,env.TOKEN_ENCRYPTION_KEY,row.workspace_id);
  let token;try{token=(await tokenRequest(env,{grant_type:'refresh_token',refresh_token:refresh})).access_token;}catch(error){
   if(error.code==='google_reauthorization_required')await env.DB.prepare("UPDATE ads_connections SET status='reauthorize' WHERE workspace_id=? AND refresh_cipher=?").bind(row.workspace_id,row.refresh_cipher).run();throw error;
