@@ -53,3 +53,10 @@ The user entered the database password directly into Hostinger; it was not share
 ### Live pilot activated — November 6, 2026
 
 Administrator Google sign-in succeeded. Created the separate `vnwmedia.com` workspace, completed read-only Analytics authorization using `vnwmedia.seo@gmail.com`, and validated/assigned GA4 property `322539912`. Live dashboard visibly returned 948 sessions, 731 active users, 36.5% engagement, and 0 key events for October 7–November 5, 2026. Daily traffic, channel donut/table, and hourly heatmap rendered from GA4. Google app remains in Testing; broader client rollout and production verification remain pending. Search Console, Ads, and Business Profile are not connected. No main website, DNS, tracking, or WordPress settings changed.
+
+
+### Harlem agency-account connection — November 6, 2026
+
+Created separate Harlem East Life Plan workspace. User requires all reporting integrations to use `vnwmedia.seo@gmail.com`. Initial agency property validation correctly denied access. A temporary connection through the administrator account was removed upon user correction. With explicit approval, added the agency account as Viewer to GA4 property `362637665` only, without notification email. Reauthorized the Harlem workspace through `vnwmedia.seo@gmail.com`, validated the property successfully, and loaded a real report (8 sessions, 8 active users, 0 key events in the last 30 complete days). VNW Media workspace remains on the agency account.
+
+Do not treat Harlem's Analytics source as reconciled: November SEO workbook reports roughly 1.1K active users for October, significantly different from this live property's current report. Verify the intended production property/stream and report period before client rollout; do not change tracking or the main website to resolve this without authorization. Ads, Search Console, and GBP integrations remain unimplemented/unconnected. Source reports confirmed website `www.harlemeastlifeplan.com`, campaigns `HELP_Ads_May_25` and `HELP_Website_Traffic`, and 50 SEO terms (original 40 plus 10 newer terms). No client membership has been granted.
