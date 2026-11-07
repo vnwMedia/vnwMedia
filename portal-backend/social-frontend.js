@@ -19,23 +19,59 @@ async function renderSocial(seq){
   const badge=report?'LIVE DATA':unavailable?'UNAVAILABLE':url?'AUTHORIZATION PENDING':'NOT CONNECTED';
   return `<article class="card">${cardHead(name,description,badge)}${report?renderMetaPosts(key,report,meta):`<p>${status}</p>`}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open ${name} channel ↗</a></p>`:''}</article>`;
  }).join('')+'</div>';
+ const applyRange=(start,end)=>{
+  state.metaRange={workspace:state.workspace.id,start,end};
+  show('social');
+ };
+ $('#meta-month')?.addEventListener('change',event=>{
+  const select=event.currentTarget;
+  if(!select.value){
+   $('#meta-date-editor').open=true;
+   $('#meta-date-range input').focus();
+   select.value=select.dataset.selected;
+   return;
+  }
+  const [start,end]=select.value.split('/');
+  applyRange(start,end);
+ });
  $('#meta-date-range')?.addEventListener('submit',event=>{
   event.preventDefault();
   const data=new FormData(event.currentTarget),start=data.get('start'),end=data.get('end');
   const days=(Date.parse(end)-Date.parse(start))/86400000+1;
   if(!Number.isFinite(days)||days<1||days>30){$('#meta-date-message').textContent='Choose a date range of 1 to 30 days.';return;}
-  state.metaRange={workspace:state.workspace.id,start,end};
-  show('social');
+  applyRange(start,end);
  });
  $('#meta-date-reset')?.addEventListener('click',()=>{state.metaRange=null;show('social');});
  $('#notice').textContent='Private workspace · '+state.workspace.name+' · Social media';
+}
+
+function socialMonthRanges({earliest,latest}){
+ const last=new Date(latest);
+ const monthLabel=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+ const ranges=[];
+ for(let month=last.getUTCMonth();;month--){
+  const first=new Date(Date.UTC(last.getUTCFullYear(),month,1));
+  const start=first.toISOString().slice(0,10);
+  if(start<earliest)break;
+  const days=Math.min(30,new Date(Date.UTC(last.getUTCFullYear(),month+1,0)).getUTCDate(),new Date(Date.UTC(last.getUTCFullYear(),month,0)).getUTCDate());
+  const monthEnd=new Date(Date.UTC(last.getUTCFullYear(),month,days)).toISOString().slice(0,10);
+  const end=monthEnd<latest?monthEnd:latest;
+  ranges.push({label:monthLabel.format(first),value:`${start}/${end}`});
+ }
+ return ranges;
 }
 
 function renderSocialDates(meta){
  const format=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
  const period=({start,end})=>esc(format.formatRange(new Date(start),new Date(end)));
  const dateInput=(name,label,value)=>`<label style="display:grid;gap:4px;font-size:11px">${label}<input name="${name}" type="date" min="${esc(meta.earliest)}" max="${esc(meta.latest)}" value="${esc(value)}" required></label>`;
- return `<details class="card" style="margin-bottom:16px;padding:12px 16px">
+ const months=socialMonthRanges(meta),current=`${meta.current.start}/${meta.current.end}`;
+ const selected=months.some(month=>month.value===current)?current:'';
+ return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 14px;margin-bottom:16px;padding:10px 16px">
+  <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600">Month
+   <select id="meta-month" data-selected="${esc(selected)}" style="margin:0">${months.map(({label,value})=>`<option value="${esc(value)}"${value===selected?' selected':''}>${esc(label)}</option>`).join('')}<option value=""${selected?'':' selected'}>Custom dates</option></select>
+  </label>
+  <details id="meta-date-editor" style="flex:1;min-width:min(100%,360px);padding-top:6px">
   <summary style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;cursor:pointer">
    <span><strong>${period(meta.current)}</strong> <span class="fine">vs. ${period(meta.previous)} · ${esc(meta.comparison)}</span></span>
    <span style="font-weight:600;color:#006c91">Change dates <span aria-hidden="true">▾</span></span>
@@ -46,7 +82,8 @@ function renderSocialDates(meta){
    <span id="meta-date-message" role="status"></span>
   </form>
   <p class="fine" style="margin-top:8px">Select up to 30 complete days.</p>
- </details>`;
+  </details>
+ </div>`;
 }
 
 function renderSocialComparison(report,facebook){
