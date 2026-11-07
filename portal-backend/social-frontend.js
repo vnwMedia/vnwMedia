@@ -1,7 +1,7 @@
 async function renderSocial(seq){
  const range=state.metaRange;
  const query=range?.workspace===state.workspace.id?`?${new URLSearchParams({start:range.start,end:range.end})}`:'';
- const {channels,meta}=await api('/api/workspaces/'+state.workspace.id+'/social'+query);
+ const {channels,meta,tiktok,tiktokCanConnect}=await api('/api/workspaces/'+state.workspace.id+'/social'+query);
  if(seq!==state.sequence)return;
  const platforms={
   facebook:['Facebook','Page views, followers and recent post shares.'],
@@ -14,11 +14,21 @@ async function renderSocial(seq){
  $('#report').innerHTML=(meta?.current?renderSocialDates(meta):'')+'<div class="connection-grid">'+(keys.length?keys:['youtube','tiktok']).map(key=>{
   const [name,description]=platforms[key];
   const url=channels[key];
+  if(key==='tiktok'&&(tiktok||tiktokCanConnect))return renderTiktokCard(tiktok,tiktokCanConnect,url);
   const report=meta?.[key],unavailable=meta&&Object.hasOwn(meta,key)&&!report;
   const status=unavailable?'Meta could not return this report. Check the portal’s reporting access.':url?'Channel identified. Reporting authorization is pending.':'No channel assigned to this workspace.';
   const badge=report?'LIVE DATA':unavailable?'UNAVAILABLE':url?'AUTHORIZATION PENDING':'NOT CONNECTED';
   return `<article class="card${report?' social-meta-card':''}">${cardHead(name,description,badge)}${report?renderMetaPosts(key,report,meta):`<p>${status}</p>`}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open ${name} channel ↗</a></p>`:''}</article>`;
  }).join('')+'</div>';
+ $('#tiktok-connect')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;button.disabled=true;
+  try{
+   const {url}=await api('/api/workspaces/'+state.workspace.id+'/tiktok-authorize','POST',{});
+   location.assign(url);
+  }catch{
+   button.disabled=false;$('#tiktok-status').textContent='Could not open TikTok authorization. Try again.';
+  }
+ });
  const applyRange=(start,end)=>{
   state.metaRange={workspace:state.workspace.id,start,end};
   show('social');
@@ -43,6 +53,23 @@ async function renderSocial(seq){
  });
  $('#meta-date-reset')?.addEventListener('click',()=>{state.metaRange=null;show('social');});
  $('#notice').textContent='Private workspace · '+state.workspace.name+' · Social media';
+}
+
+function renderTiktokCard(report,canConnect,url){
+ const live=Array.isArray(report?.videos);
+ const callback=new URLSearchParams(location.search).get('tiktok');
+ const outcomes={'wrong-account':'TikTok authorized a different account. Sign in as @vnwmedia and try again.',permissions:'Approve all three reporting permissions to connect.',cancelled:'TikTok authorization was cancelled.',failed:'TikTok authorization could not be completed.'};
+ const error=Object.hasOwn(outcomes,callback)?outcomes[callback]:report?.error==='reconnect'?'TikTok authorization expired. Reconnect @vnwmedia.':report?.error?'TikTok metrics are temporarily unavailable.':'';
+ const count=n=>Number.isFinite(n)?fmt(n):'—';
+ const rows=live?report.videos.map(video=>{
+  const title=esc(video.title),date=new Date(video.publishedAt*1000);
+  return `<tr><td>${video.url?`<a href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${Number.isFinite(video.publishedAt)?date.toISOString().slice(0,10):'—'}</td><td class="number">${count(video.views)}</td><td class="number">${count(video.likes)}</td><td class="number">${count(video.comments)}</td><td class="number">${count(video.shares)}</td></tr>`;
+ }).join(''):'';
+ return `<article class="card${live?' social-meta-card':''}">${cardHead('TikTok','Public video views, likes, comments and shares.',live?'LIVE DATA':'AUTHORIZATION PENDING')}
+  <p id="tiktok-status" role="status">${esc(error|| (live?`@vnwmedia · Updated ${new Date(report.fetchedAt).toLocaleString()}`:'Authorize @vnwmedia to load video reporting.'))}</p>
+  ${live?`<p>Totals for up to 20 recent public videos, independent of the Meta date filter.</p><div class="table-wrap"><table><thead><tr><th>Video</th><th>Published</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th></tr></thead><tbody>${rows||'<tr><td colspan="6">TikTok returned no public videos.</td></tr>'}</tbody></table></div>`:''}
+  ${canConnect&&!live?'<button id="tiktok-connect" class="pill pill-blue" type="button">Authorize TikTok</button>':''}
+  <p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open TikTok channel ↗</a></p></article>`;
 }
 
 function socialMonthRanges({earliest,latest}){

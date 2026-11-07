@@ -37,6 +37,8 @@ export async function start(){
  const env={PORTAL_ORIGIN:process.env.PORTAL_ORIGIN,GOOGLE_CLIENT_ID:process.env.GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET:process.env.GOOGLE_CLIENT_SECRET,TOKEN_ENCRYPTION_KEY:process.env.TOKEN_ENCRYPTION_KEY,ASSETS:staticAssets()};
  env.META_VNW_PAGE_TOKEN=process.env.META_VNW_PAGE_TOKEN;
  env.META_GRAPH_VERSION=process.env.META_GRAPH_VERSION;
+ env.TIKTOK_CLIENT_KEY=process.env.TIKTOK_CLIENT_KEY;
+ env.TIKTOK_CLIENT_SECRET=process.env.TIKTOK_CLIENT_SECRET;
  if(env.PORTAL_ORIGIN){const origin=new URL(env.PORTAL_ORIGIN);if(origin.protocol!=='https:'||origin.origin!==env.PORTAL_ORIGIN)throw new Error('PORTAL_ORIGIN must be an HTTPS origin without a trailing slash.');}
  if(process.env.DB_NAME&&process.env.DB_USER&&process.env.DB_PASSWORD){
   const pool=mysql.createPool({host:process.env.DB_HOST||'127.0.0.1',port:Number(process.env.DB_PORT||3306),user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:process.env.DB_NAME,connectionLimit:5,waitForConnections:true,queueLimit:20,multipleStatements:false,charset:'utf8mb4',supportBigNumbers:true});

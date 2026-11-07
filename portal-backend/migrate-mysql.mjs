@@ -6,7 +6,7 @@ try{
  const schema=readFileSync(new URL('mysql-migrations/0001_portal.sql',import.meta.url),'utf8');
  for(const statement of schema.split(';').map(x=>x.trim()).filter(Boolean))await connection.query(statement);
  const [oauthColumns]=await connection.query("SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='oauth_attempts' AND COLUMN_NAME='purpose'");
- if(!oauthColumns[0]?.COLUMN_TYPE.includes("'drive'"))await connection.query("ALTER TABLE oauth_attempts MODIFY purpose ENUM('login','analytics','search','ads','drive') NOT NULL");
+ if(!oauthColumns[0]?.COLUMN_TYPE.includes("'tiktok'"))await connection.query("ALTER TABLE oauth_attempts MODIFY purpose ENUM('login','analytics','search','ads','drive','tiktok') NOT NULL");
  const email=(process.env.INITIAL_ADMIN_EMAIL||'').trim().toLowerCase();
  const [admins]=await connection.execute('SELECT id FROM users WHERE is_admin=1 LIMIT 1');
  if(email&&!admins.length){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Invalid administrator email');

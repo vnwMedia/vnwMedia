@@ -21,6 +21,39 @@ async function setup(){
 const request=(path,user='alice',method='GET',data,originHeader=origin)=>new Request(origin+path,{method,headers:{Cookie:'__Host-vnw-session='+user+'-token',...(method!=='GET'?{Origin:originHeader,'Content-Type':'application/json'}:{})},...(data!==undefined?{body:JSON.stringify(data)}:{})});
 async function connection(env,id,property){await env.DB.prepare('INSERT INTO analytics_connections VALUES(?,?,?,?,?,?)').bind(id,property,await encrypt('refresh-'+id,env.TOKEN_ENCRYPTION_KEY,id),'agency@example.com','connected',now()).run();}
 const originalFetch=globalThis.fetch;
+test('TikTok binds the grant to the agency workspace and validates the account before reporting',async()=>{
+ const env=await setup(),id='72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329';
+ await env.DB.prepare('INSERT INTO workspaces VALUES(?,?)').bind(id,'vnwmedia.com').run();
+ env.TIKTOK_CLIENT_KEY='client-key';env.TIKTOK_CLIENT_SECRET='client-secret';
+ const path='/api/workspaces/'+id+'/tiktok-authorize';
+ const start=await worker.fetch(request(path,'admin','POST',{}),env);
+ const auth=new URL((await start.json()).url);
+ assert.equal(auth.origin,'https://www.tiktok.com');
+ assert.equal(auth.searchParams.get('scope'),'user.info.basic,user.info.profile,video.list');
+ const callback=new URL(auth.searchParams.get('redirect_uri'));
+ callback.search=new URLSearchParams({state:auth.searchParams.get('state'),code:'test-code'});
+ const cookie=start.headers.get('Set-Cookie').split(';')[0]+'; __Host-vnw-session=admin-token';
+ const complete=()=>worker.fetch(new Request(callback,{headers:{Cookie:cookie}}),env);
+ globalThis.fetch=async(url,options)=>{
+  const target=new URL(url);
+  assert.equal(target.hostname,'open.tiktokapis.com');
+  if(target.pathname==='/v2/oauth/token/'){
+   assert.equal(options.body.get('code'),'test-code');
+   return Response.json({access_token:'test-access',refresh_token:'test-refresh',open_id:'subject',scope:auth.searchParams.get('scope'),expires_in:7200,refresh_expires_in:86400});
+  }
+  assert.equal(options.headers.Authorization,'Bearer test-access');
+  if(target.pathname==='/v2/user/info/')return Response.json({data:{user:{open_id:'subject',username:'vnwmedia'}},error:{code:'ok'}});
+  return Response.json({data:{videos:[{id:'123',title:'Agency video',view_count:35,like_count:5,comment_count:2,share_count:1}]},error:{code:'ok'}});
+ };
+ try{
+  assert.equal((await complete()).status,303);
+  assert.equal((await complete()).status,400);
+  const result=await (await worker.fetch(request('/api/workspaces/'+id+'/social','admin'),env)).text();
+  assert.equal(JSON.parse(result).tiktok.videos[0].views,35);
+  assert(!result.includes('test-access')&&!result.includes('test-refresh'));
+  assert.equal((await worker.fetch(request(path,'bob','POST',{}),env)).status,404);
+ }finally{globalThis.fetch=originalFetch;}
+});
 test('social reporting returns only the channels assigned to the authorized workspace',async()=>{
  const env=await setup(),id='6735f694-dd63-4ff6-a0af-38fdfa777e96';
  await env.DB.prepare('INSERT INTO workspaces VALUES(?,?)').bind(id,'Calvin Schwartz').run();

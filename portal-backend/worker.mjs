@@ -5,6 +5,7 @@ import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,ge
 import {SEARCH_SCOPE,searchRequest,getSearchReport,getSearchHistory} from './search-console.mjs';
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
 import {getMetaReport} from './meta-report.mjs';
+import {getTiktokReport,saveTiktokConnection,tiktokCallbackPath,tiktokConfigured,tiktokScopes} from './tiktok-report.mjs';
 const reportingEmail='vnwinecoor@vnwmedia.com';
 const agencyWorkspaceId='72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329';
 const socialChannels={
@@ -24,6 +25,37 @@ const json=(data,status=200)=>Response.json(data,{status});
 const redirect=(path,cookies=[])=>{const headers=new Headers({Location:path});for(const c of cookies) headers.append('Set-Cookie',c);return new Response(null,{status:303,headers});};
 function configured(env) { return !!(env.DB&&env.GOOGLE_CLIENT_SECRET&&env.TOKEN_ENCRYPTION_KEY&&env.GOOGLE_CLIENT_ID&&!env.GOOGLE_CLIENT_ID.startsWith('REPLACE')&&env.PORTAL_ORIGIN?.startsWith('https://')&&!env.PORTAL_ORIGIN.includes('.invalid')); }
 function label(value,max=120) {if(typeof value!=='string'||!value.trim()||value.trim().length>max) fail(400,'invalid_input');return value.trim();}
+const tiktokCookie='__Host-vnw-tiktok';
+async function beginTiktok(env,user,id){
+ admin(user);
+ if(id!==agencyWorkspaceId||!tiktokConfigured(env))fail(404,'not_found');
+ await limit(env,'tiktok-oauth:'+user.id,6,600);
+ const state=random(),browser=random();
+ await env.DB.prepare('INSERT INTO oauth_attempts(state_hash,browser_hash,verifier,nonce,purpose,session_hash,workspace_id,expires) VALUES(?,?,?,?,?,?,?,?)').bind(await hash(state),await hash(browser),'','','tiktok',user.sessionHash,id,now()+600).run();
+ const url=new URL('https://www.tiktok.com/v2/auth/authorize/');
+ url.search=new URLSearchParams({client_key:env.TIKTOK_CLIENT_KEY,response_type:'code',scope:tiktokScopes.join(','),redirect_uri:env.PORTAL_ORIGIN+tiktokCallbackPath,state,disable_auto_auth:'1'});
+ const response=json({url:url.href});response.headers.set('Set-Cookie',setCookie(tiktokCookie,browser,600));return response;
+}
+async function tiktokCallback(req,env,url){
+ if(!tiktokConfigured(env))fail(404,'not_found');
+ const user=await session(req,env);admin(user);
+ const state=url.searchParams.get('state'),browser=cookie(req,tiktokCookie);
+ if(!state||!browser)fail(400,'invalid_oauth_state');
+ const attempt=await env.DB.prepare("DELETE FROM oauth_attempts WHERE state_hash=? AND browser_hash=? AND expires>? AND purpose='tiktok' AND session_hash=? AND workspace_id=? RETURNING *").bind(await hash(state),await hash(browser),now(),user.sessionHash,agencyWorkspaceId).first();
+ if(!attempt)fail(400,'invalid_oauth_state');
+ await workspaceAccess(env,user,agencyWorkspaceId);
+ const destination='/client-login/?workspace='+encodeURIComponent(agencyWorkspaceId)+'&view=social';
+ const cleared=setCookie(tiktokCookie,'',0);
+ const code=url.searchParams.get('code');
+ if(!code||url.searchParams.has('error'))return redirect(destination+'&tiktok=cancelled',[cleared]);
+ try{await saveTiktokConnection(env,agencyWorkspaceId,code);}
+ catch(error){
+  const status=error.code==='tiktok_wrong_account'?'wrong-account':error.code==='tiktok_permissions_required'?'permissions':'failed';
+  return redirect(destination+'&tiktok='+status,[cleared]);
+ }
+ await audit(env,user,agencyWorkspaceId,'tiktok_authorized');
+ return redirect(destination,[cleared]);
+}
 async function beginOAuth(req,env,purpose,user=null,workspaceId=null) {
  await limit(env,'oauth:'+ (user?.id||req.headers.get('CF-Connecting-IP')||'unknown'),20,600);
  const state=random(),browser=random(),verifier=random(),nonce=random();
@@ -40,7 +72,7 @@ async function beginOAuth(req,env,purpose,user=null,workspaceId=null) {
 async function callback(req,env,url) {
  const state=url.searchParams.get('state'),browser=cookie(req,'__Host-vnw-oauth');if(!state||!browser) fail(400,'invalid_oauth_state');
  // DELETE RETURNING atomically consumes state. Bound browser cookie prevents login CSRF.
- const attempt=await env.DB.prepare('DELETE FROM oauth_attempts WHERE state_hash=? AND browser_hash=? AND expires>? RETURNING *').bind(await hash(state),await hash(browser),now()).first();
+ const attempt=await env.DB.prepare("DELETE FROM oauth_attempts WHERE state_hash=? AND browser_hash=? AND expires>? AND purpose<>'tiktok' RETURNING *").bind(await hash(state),await hash(browser),now()).first();
  if(!attempt) fail(400,'invalid_oauth_state');
  const cleared=setCookie('__Host-vnw-oauth','',0);
  if(url.searchParams.has('error')) return redirect('/client-login/?auth=cancelled',[cleared]);
@@ -114,6 +146,7 @@ async function route(req,env) {
    return beginOAuth(req,env,'login');
   }
   if(path==='/auth/google/callback'&&req.method==='GET') return callback(req,env,url);
+  if(path===tiktokCallbackPath&&req.method==='GET') return tiktokCallback(req,env,url);
   if(path==='/api/scheduled/drive'&&req.method==='GET') {await syncDueDrive(env);return json({ok:true});}
   const user=await session(req,env);
   if(path==='/api/session'&&req.method==='GET') {
@@ -130,16 +163,21 @@ async function route(req,env) {
    await env.DB.prepare('INSERT INTO workspaces(id,name) VALUES(?,?)').bind(id,name).run();await audit(env,user,id,'workspace_created');
    return json({id,name},201);
   }
-  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-history|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync|social)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
+  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-history|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync|social|tiktok-authorize)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
   if(!match) fail(404,'not_found');
   const [,id,action,memberId]=match;
   await workspaceAccess(env,user,id);
   if(memberId&&action!=='members') fail(404,'not_found');
+  if(action==='tiktok-authorize'&&req.method==='POST')return beginTiktok(env,user,id);
   if(action==='social'&&req.method==='GET') {
    const channels=socialChannels[id]||{};
-   if(id!==agencyWorkspaceId||!env.META_VNW_PAGE_TOKEN||!env.META_GRAPH_VERSION)return json({channels});
+   if(id!==agencyWorkspaceId)return json({channels});
    await limit(env,'social:'+user.id+':'+id,12);
-   return json({channels,meta:await getMetaReport(env,url.searchParams.get('start'),url.searchParams.get('end'))});
+   const [meta,tiktok]=await Promise.all([
+    env.META_VNW_PAGE_TOKEN&&env.META_GRAPH_VERSION?getMetaReport(env,url.searchParams.get('start'),url.searchParams.get('end')):null,
+    tiktokConfigured(env)?getTiktokReport(env,id).catch(error=>({error:error.code==='tiktok_reconnect_required'?'reconnect':'unavailable'})):null
+   ]);
+   return json({channels,meta,tiktok,tiktokCanConnect:tiktokConfigured(env)&&user.is_admin===1});
   }
   if(action==='keyword-rankings'&&req.method==='GET') {
    const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});

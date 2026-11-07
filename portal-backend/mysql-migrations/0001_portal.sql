@@ -29,10 +29,16 @@ CREATE TABLE IF NOT EXISTS oauth_attempts (
  browser_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  verifier VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  nonce VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- purpose ENUM('login','analytics','search','ads','drive') NOT NULL,
+ purpose ENUM('login','analytics','search','ads','drive','tiktok') NOT NULL,
  session_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin,
  workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin,
  expires BIGINT NOT NULL, INDEX oauth_expiry(expires),
+ FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tiktok_connections (
+ workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ credential MEDIUMTEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ lease_until BIGINT NOT NULL DEFAULT 0,
  FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS analytics_connections (
