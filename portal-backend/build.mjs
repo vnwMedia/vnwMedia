@@ -7,7 +7,7 @@ let html=readFileSync(join(root,'client-login.html'),'utf8').replace('data-porta
 html=html.replace(/<link rel="canonical"[^>]+>/,'').replace(/<script defer src="site-clean-urls[^>]+><\/script>/,'').replace('<head>','<head><base href="/">');
 html=html.replace('href="index.html"','href="https://vnwmedia.net/"').replace('href="contact.html"','href="https://vnwmedia.net/contact/"');
 html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-social-12');
-html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-social-12');
+html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-social-13');
 html=html.replace('<div class="nav-divider"></div>', '<button data-view="social"><span aria-hidden="true">▷</span> Social media</button><div class="nav-divider"></div>');
 writeFileSync(join(output,'client-login/index.html'),html);
 for(const file of ['client-portal.css','client-portal.js','site-buttons.css','site-buttons.js','assets/vnw-media-logo-646.webp','assets/vnwMedia-LogoBlk.png','assets/fonts/inter-latin.woff2','assets/fonts/fraunces-latin.woff2'])copyFileSync(join(root,file),join(output,file));
