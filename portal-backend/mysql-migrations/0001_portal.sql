@@ -70,3 +70,11 @@ CREATE TABLE IF NOT EXISTS ads_connections (
  google_email VARCHAR(254) NOT NULL, status ENUM('connected','reauthorize') NOT NULL DEFAULT 'connected', updated_at BIGINT NOT NULL,
  FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS keyword_ranking_months (
+ workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ month CHAR(7) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ snapshot MEDIUMTEXT NOT NULL,
+ PRIMARY KEY(workspace_id,month),
+ FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

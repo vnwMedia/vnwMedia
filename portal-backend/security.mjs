@@ -32,9 +32,9 @@ export async function decrypt(value,key,aad) {
  const imported=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:enc.encode(aad)},imported,unb64(data)));
 }
-export async function body(req) {
+export async function body(req, maxBytes = 8192) {
  if(!req.headers.get('Content-Type')?.startsWith('application/json')) fail(415,'json_required');
- const reader=req.body?.getReader();let text='',size=0;const decoder=new TextDecoder();if(reader){while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>8192){await reader.cancel();fail(413,'request_too_large');}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();}
+ const reader=req.body?.getReader();let text='',size=0;const decoder=new TextDecoder();if(reader){while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>maxBytes){await reader.cancel();fail(413,'request_too_large');}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();}
  try { const value=JSON.parse(text);if(!value||Array.isArray(value)||typeof value!=='object') fail(400,'invalid_json');return value; } catch { fail(400,'invalid_json'); }
 }
 export async function limit(env,bucket,max,window=60) {

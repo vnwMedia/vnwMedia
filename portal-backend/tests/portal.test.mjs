@@ -93,3 +93,52 @@ test('Ads reports enforce tenant boundaries and use only assigned customer with 
  }finally{globalThis.fetch=originalFetch;}
 });
 test('Ads OAuth hints agency account and requests the Google Ads scope separately',async()=>{const env=await setup();const response=await worker.fetch(request('/api/workspaces/alpha/ads-authorize','admin','POST',{}),env);assert.equal(response.status,200);const url=new URL((await response.json()).url);assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert(url.searchParams.get('scope').includes('/auth/adwords'));assert(!url.searchParams.get('scope').includes('analytics'));});
+
+test('ranking imports preserve blank and multiple positions and stay within the assigned workspace', async () => {
+ const env = await setup();
+ const path = '/api/workspaces/alpha/keyword-rankings';
+ const time = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});
+ const [month, year] = time.format(new Date()).split('/');
+ const current = year+'-'+month;
+ const d = new Date(current+'-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth()-1);
+ const prior = d.toISOString().slice(0,7);
+ const csv = `Month,Snapshot date,Keyword,Position\n${prior},${prior}-01,"care, NYC",6 & 7\n${current},${current}-01,"care, NYC",\n`;
+ assert.equal((await worker.fetch(request(path,'alice','POST',{csv}),env)).status,403);
+ assert.equal((await worker.fetch(request(path,'admin','POST',{csv}),env)).status,200);
+ assert.equal((await worker.fetch(request(path,'bob'),env)).status,404);
+ const {months} = await (await worker.fetch(request(path),env)).json();
+ assert.deepEqual(months.filter(month=>month.date).map(month=>month.rows),[[['care, NYC','6 & 7']],[['care, NYC',null]]]);
+ assert.equal(months.length,12);
+ assert.equal(months.at(-1).month,current);
+ const update = `Month,Snapshot date,Keyword,Position\n${current},${current}-02,"care, NYC",4\n`;
+ assert.equal((await worker.fetch(request(path,'admin','POST',{csv:update}),env)).status,200);
+ const updated = await (await worker.fetch(request(path),env)).json();
+ assert.deepEqual(updated.months.filter(month=>month.date).map(month=>month.rows[0][1]),['6 & 7','4']);
+});
+
+test('ranking year rolls through December and January with empty incoming months', async () => {
+ const env = await setup();
+ await env.DB.prepare('INSERT INTO keyword_ranking_months VALUES(?,?,?)')
+  .bind('alpha','2026-11',JSON.stringify({month:'2026-11',date:'2026-11-01',rows:[['exact keyword','8']]})).run();
+ const RealDate = Date;
+ try {
+  for (const [date, firstMonth, lastMonth] of [
+   ['2026-11-06T12:00:00Z','2025-12','2026-11'],
+   ['2026-12-06T12:00:00Z','2026-01','2026-12'],
+   ['2027-01-06T12:00:00Z','2026-02','2027-01']
+  ]) {
+   globalThis.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [date])); }
+   };
+   const response = await worker.fetch(request('/api/workspaces/alpha/keyword-rankings'),env);
+   assert.equal(response.status,200);
+   const {months} = await response.json();
+   assert.equal(months.length,12);
+   assert.equal(months[0].month,firstMonth);
+   assert.equal(months.at(-1).month,lastMonth);
+   if(lastMonth!=='2026-11') assert.deepEqual(months.at(-1).rows,[]);
+  }
+ } finally {
+  globalThis.Date = RealDate;
+ }
+});

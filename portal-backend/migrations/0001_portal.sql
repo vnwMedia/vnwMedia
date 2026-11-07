@@ -45,3 +45,10 @@ CREATE TABLE rate_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expir
 CREATE TABLE IF NOT EXISTS search_connections(workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,site_url TEXT,refresh_cipher TEXT NOT NULL,google_email TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'connected',updated_at INTEGER NOT NULL);
 
 CREATE TABLE IF NOT EXISTS ads_connections(workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,customer_id TEXT,refresh_cipher TEXT NOT NULL,google_email TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'connected',updated_at INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS keyword_ranking_months (
+ workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+ month TEXT NOT NULL,
+ snapshot TEXT NOT NULL,
+ PRIMARY KEY(workspace_id,month)
+);

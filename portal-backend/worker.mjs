@@ -1,3 +1,4 @@
+import { parseRankings } from './keyword-rankings.mjs';
 import {now,fail,random,hash,cookie,setCookie,sameOrigin,session,admin,workspaceAccess,encrypt,body,limit,audit} from './security.mjs';
 import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,getAnalytics} from './google.mjs';
 import {SEARCH_SCOPE,searchRequest,getSearchReport} from './search-console.mjs';
@@ -97,11 +98,43 @@ async function route(req,env) {
    await env.DB.prepare('INSERT INTO workspaces(id,name) VALUES(?,?)').bind(id,name).run();await audit(env,user,id,'workspace_created');
    return json({id,name},201);
   }
-  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
+  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
   if(!match) fail(404,'not_found');
   const [,id,action,memberId]=match;
   await workspaceAccess(env,user,id);
   if(memberId&&action!=='members') fail(404,'not_found');
+  if(action==='keyword-rankings'&&req.method==='GET') {
+   const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});
+   const parts=Object.fromEntries(monthFormat.formatToParts(new Date()).map(({type,value})=>[type,value]));
+   const currentMonth=parts.year+'-'+parts.month;
+   const cursor=new Date(currentMonth+'-01T00:00:00Z');
+   cursor.setUTCMonth(cursor.getUTCMonth()-11);
+   const cutoff=cursor.toISOString().slice(0,7);
+   const result=await env.DB.prepare('SELECT month,snapshot FROM keyword_ranking_months WHERE workspace_id=? AND month>=? AND month<=? ORDER BY month')
+    .bind(id,cutoff,currentMonth).all();
+   if(!result.results.length)return json({months:[]});
+   const recorded=new Map(result.results.map(row=>[row.month,JSON.parse(row.snapshot)]));
+   const months=[];
+   for(let i=0;i<12;i++){
+    const month=cursor.toISOString().slice(0,7);
+    months.push(recorded.get(month)||{month,date:null,rows:[]});
+    cursor.setUTCMonth(cursor.getUTCMonth()+1);
+   }
+   return json({months});
+  }
+  if(action==='keyword-rankings'&&req.method==='POST') {
+   admin(user);
+   await limit(env,'ranking-import:'+user.id,6);
+   const {csv}=await body(req, 524288);
+   const months=parseRankings(csv).sort((a,b)=>a.month.localeCompare(b.month));
+   const statements=months.map(snapshot=>env.DB.prepare(
+    'INSERT INTO keyword_ranking_months(workspace_id,month,snapshot) VALUES(?,?,?) ON CONFLICT(workspace_id,month) DO UPDATE SET snapshot=excluded.snapshot'
+   ).bind(id,snapshot.month,JSON.stringify(snapshot)));
+   statements.push(env.DB.prepare('INSERT INTO audit_events(id,actor_id,workspace_id,action,created_at) VALUES(?,?,?,?,?)')
+    .bind(crypto.randomUUID(),user.id,id,'keyword_rankings_imported',now()));
+   await env.DB.batch(statements);
+   return json({imported:months.length});
+  }
   if(action==='analytics'&&req.method==='GET') {
    await limit(env,'reports:'+user.id+':'+id,12);
    const keys=[...url.searchParams.keys()];if(keys.some(k=>k!=='days')) fail(400,'unsupported_parameter');
