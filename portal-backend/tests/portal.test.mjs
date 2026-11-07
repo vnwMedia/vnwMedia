@@ -76,6 +76,11 @@ test('Meta comparisons align prior-month dates and enforce the 30-day limit',()=
  const now=new Date('2026-11-07T17:00:00Z');
  const defaults=metaRanges(null,null,now);
  assert.deepEqual([defaults.current.start,defaults.current.end,defaults.previous.start,defaults.previous.end],['2026-10-01','2026-10-30','2026-09-01','2026-09-30']);
+ assert.equal(defaults.earliest,'2025-12-01');
+ const oldest=metaRanges('2025-12-01','2025-12-30',now);
+ assert.equal(oldest.previous.start,'2025-11-01');
+ assert.throws(()=>metaRanges('2025-11-30','2025-11-30',now),/invalid_meta_range/);
+ assert.equal(metaRanges(null,null,new Date('2026-12-01T05:00:00Z')).earliest,'2026-01-01');
  const custom=metaRanges('2026-10-29','2026-11-03',now);
  assert.deepEqual([custom.previous.start,custom.previous.end,custom.comparison],['2026-10-23','2026-10-28','Previous period']);
  assert.throws(()=>metaRanges('2026-10-01','2026-10-31',now),/invalid_meta_range/);

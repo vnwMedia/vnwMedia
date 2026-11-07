@@ -46,17 +46,18 @@ async function renderSocial(seq){
 }
 
 function socialMonthRanges({earliest,latest}){
- const last=new Date(latest);
+ const today=new Date(Date.parse(latest)+86400000);
+ const year=today.getUTCFullYear();
  const monthLabel=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
  const ranges=[];
- for(let month=last.getUTCMonth();;month--){
-  const first=new Date(Date.UTC(last.getUTCFullYear(),month,1));
+ for(let month=today.getUTCMonth();;month--){
+  const first=new Date(Date.UTC(year,month,1));
   const start=first.toISOString().slice(0,10);
   if(start<earliest)break;
-  const days=Math.min(30,new Date(Date.UTC(last.getUTCFullYear(),month+1,0)).getUTCDate(),new Date(Date.UTC(last.getUTCFullYear(),month,0)).getUTCDate());
-  const monthEnd=new Date(Date.UTC(last.getUTCFullYear(),month,days)).toISOString().slice(0,10);
+  const days=Math.min(30,new Date(Date.UTC(year,month+1,0)).getUTCDate(),new Date(Date.UTC(year,month,0)).getUTCDate());
+  const monthEnd=new Date(Date.UTC(year,month,days)).toISOString().slice(0,10);
   const end=monthEnd<latest?monthEnd:latest;
-  ranges.push({label:monthLabel.format(first),value:`${start}/${end}`});
+  ranges.push({label:monthLabel.format(first),value:`${start}/${end}`,disabled:start>end});
  }
  return ranges;
 }
@@ -69,7 +70,7 @@ function renderSocialDates(meta){
  const selected=months.some(month=>month.value===current)?current:'';
  return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 14px;margin-bottom:16px;padding:10px 16px">
   <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600">Month
-   <select id="meta-month" data-selected="${esc(selected)}" style="margin:0">${months.map(({label,value})=>`<option value="${esc(value)}"${value===selected?' selected':''}>${esc(label)}</option>`).join('')}<option value=""${selected?'':' selected'}>Custom dates</option></select>
+   <select id="meta-month" data-selected="${esc(selected)}" style="margin:0">${months.map(({label,value,disabled})=>`<option value="${esc(value)}"${value===selected?' selected':''}${disabled?' disabled':''}>${esc(label)}${disabled?' · No complete days':''}</option>`).join('')}<option value=""${selected?'':' selected'}>Custom dates</option></select>
   </label>
   <details id="meta-date-editor" style="flex:1;min-width:min(100%,360px);padding-top:6px">
   <summary style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;cursor:pointer">
@@ -81,7 +82,7 @@ function renderSocialDates(meta){
    <button class="pill pill-blue" type="submit">Apply dates</button><button class="pill pill-outline" id="meta-date-reset" type="button">Reset dates</button>
    <span id="meta-date-message" role="status"></span>
   </form>
-  <p class="fine" style="margin-top:8px">Select up to 30 complete days.</p>
+  <p class="fine" style="margin-top:8px">Select up to 30 complete days. Some older metrics may be unavailable from Meta.</p>
   </details>
  </div>`;
 }

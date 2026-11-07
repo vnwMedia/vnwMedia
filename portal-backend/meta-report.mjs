@@ -9,6 +9,7 @@ const timestamp=(year,month,date)=>Date.UTC(year,month,date)/1000;
 export function metaRanges(start,end,now=new Date()){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(({type,value})=>[type,value]));
  const year=Number(parts.year),month=Number(parts.month)-1,today=timestamp(year,month,Number(parts.day));
+ const earliest=timestamp(year,month-11,1);
  const parse=value=>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))fail(400,'invalid_meta_range');
   const time=Date.parse(value+'T00:00:00Z')/1000;
@@ -19,13 +20,13 @@ export function metaRanges(start,end,now=new Date()){
  const since=defaults?timestamp(year,month-1,1):parse(start);
  const days=defaults?Math.min(30,(timestamp(year,month,1)-since)/day,(since-timestamp(year,month-2,1))/day):(parse(end)-since)/day+1;
  const until=since+days*day;
- if(days<1||days>30||until>today||since<today-90*day)fail(400,'invalid_meta_range');
+ if(days<1||days>30||until>today||since<earliest)fail(400,'invalid_meta_range');
  const first=new Date(since*1000),y=first.getUTCFullYear(),m=first.getUTCMonth(),d=first.getUTCDate();
  const matching=timestamp(y,m-1,d),monthStart=timestamp(y,m,1),monthEnd=timestamp(y,m+1,1);
  const aligned=matching<monthStart&&matching+days*day<=monthStart&&until<=monthEnd;
  const earlier=aligned?matching:since-days*day;
  const range=(from,to)=>({since:from,until:to,start:dateLabel(from),end:dateLabel(to-day)});
- return {current:range(since,until),previous:range(earlier,earlier+days*day),comparison:aligned?'Previous month':'Previous period',latest:dateLabel(today-day),earliest:dateLabel(today-90*day)};
+ return {current:range(since,until),previous:range(earlier,earlier+days*day),comparison:aligned?'Previous month':'Previous period',latest:dateLabel(today-day),earliest:dateLabel(earliest)};
 }
 
 function facebookSummary(data,range){
