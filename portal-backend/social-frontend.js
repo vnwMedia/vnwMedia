@@ -40,13 +40,33 @@ function renderSocialComparison(report,facebook){
  if(!report.selected||!report.prior)return '';
  const format=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
  const value=n=>Number.isFinite(n)?format.format(n):'Unavailable';
- const rows=[['reach',facebook?'Average daily reach':'Accounts reached'],['followers','Net followers gained'],['engagement',facebook?'Post engagements':'Content interactions']].map(([key,name])=>{
+ const metrics=[['reach',facebook?'Average daily reach':'Accounts reached'],['followers','Net followers gained'],['engagement',facebook?'Post engagements':'Content interactions']].map(([key,name])=>{
   const selected=report.selected[key],prior=report.prior[key];
   const change=Number.isFinite(selected)&&Number.isFinite(prior)?selected-prior:null;
   const percent=change!=null&&prior>0&&key!=='followers'?` (${change>0?'+':''}${format.format(change/prior*100)}%)`:'';
-  return `<tr><th scope="row">${name}</th><td class="number">${value(selected)}</td><td class="number">${value(prior)}</td><td class="number">${change==null?'—':`${change>0?'+':''}${value(change)}${percent}`}</td></tr>`;
+  return {name,selected,prior,change,delta:change==null?'—':`${change>0?'+':''}${value(change)}${percent}`};
  });
- return `<section style="margin-top:20px"><h3>Period comparison</h3><div class="table-wrap"><table><thead><tr><th>Metric</th><th class="number">Selected</th><th class="number">Prior</th><th class="number">Change</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="fine">${facebook?'Facebook reach is average daily unique viewers.':'Instagram reach is unique accounts over the selected range.'} Net followers are follows minus unfollows.</p></section>`;
+ const rows=metrics.map(({name,selected,prior,delta})=>`<tr><th scope="row">${name}</th><td class="number">${value(selected)}</td><td class="number">${value(prior)}</td><td class="number">${delta}</td></tr>`);
+ return `<section style="margin-top:20px"><h3>Period comparison</h3>${renderSocialComparisonChart(metrics,value)}<div class="table-wrap"><table><thead><tr><th>Metric</th><th class="number">Selected</th><th class="number">Prior</th><th class="number">Change</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="fine">${facebook?'Facebook reach is average daily unique viewers.':'Instagram reach is unique accounts over the selected range.'} Net followers are follows minus unfollows.</p></section>`;
+}
+
+function renderSocialComparisonChart(metrics,value){
+ const entries=metrics.map(({name,selected,prior,change,delta})=>{
+  const direction=change==null?'Unavailable':change>0?'↑ Up':change<0?'↓ Down':'→ No change';
+  const color=change>0?'#08634f':change<0?'#9f2e2e':'#536173';
+  const label=`${name}. Selected ${value(selected)}. Prior ${value(prior)}. ${direction} ${delta}.`;
+  const available=[selected,prior].filter(Number.isFinite);
+  const low=Math.min(0,...available),high=Math.max(0,...available);
+  const position=n=>((n-low)/(high-low||1))*320;
+  const zero=position(0);
+  const bars=[[prior,2,'#64748b'],[selected,15,'#007da8']].map(([n,y,fill])=>{
+   if(!Number.isFinite(n))return '';
+   const x=position(n);
+   return n===0?`<circle cx="${zero}" cy="${y+4}" r="2.5" fill="${fill}"/>`:`<rect x="${Math.min(x,zero)}" y="${y}" width="${Math.abs(x-zero)}" height="8" rx="2" fill="${fill}"/>`;
+  });
+  return `<div role="img" aria-label="${esc(label)}" style="margin-top:12px"><div aria-hidden="true" style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><strong>${name}</strong><span style="color:${color};text-align:right">${direction}${change==null||change===0?'':` ${delta}`}</span></div>${available.length?`<svg aria-hidden="true" width="100%" height="25" viewBox="-3 0 326 25" preserveAspectRatio="none"><line x1="${zero}" x2="${zero}" y1="0" y2="25" stroke="#cbd5e1"/>${bars.join('')}</svg>`:''}</div>`;
+ });
+ return `<div style="margin-top:12px"><p class="fine"><span style="color:#64748b">■</span> Prior &nbsp; <span style="color:#007da8">■</span> Selected · Each metric has its own scale.</p>${entries.join('')}</div>`;
 }
 
 function renderMetaPosts(platform,report,meta){
