@@ -9,13 +9,17 @@ async function renderOverview(seq){
  const cards=[
   {key:'analytics',title:'Website analytics',source:'Google Analytics 4',icon:'▥',path:'analytics'+query,
    summary:data=>({period:'Last '+data.periodDays+' complete days, ending yesterday',
+    visual:overviewTrend('Daily sessions',data.daily.map(row=>[row.dimensions[0],row.value]),
+     overviewChange(data.totals.sessions,data.previous.sessions)),
     traffic:data,metrics:[['Sessions',count(data.totals.sessions)],['Active users',count(data.totals.activeUsers)],['Engagement rate',percent(data.totals.engagementRate)],['Key events',count(data.totals.keyEvents)]]})},
   {key:'seo',title:'SEO performance',source:'Google Search Console',icon:'↗',path:'search'+query+'&summary=1',
-   summary:data=>({period:dateRange(data.dateRange),metrics:[['Search clicks',count(data.totals.clicks)],['Impressions',count(data.totals.impressions)],['Search CTR',percent(data.totals.ctr)],['Avg. position',data.totals.impressions>0?precise(data.totals.position):'—']]})},
+   summary:data=>({period:dateRange(data.dateRange),visual:overviewTrend('Daily search clicks',data.daily.map(row=>[row.keys[0],row.clicks])),
+    metrics:[['Search clicks',count(data.totals.clicks)],['Impressions',count(data.totals.impressions)],['Search CTR',percent(data.totals.ctr)],['Avg. position',data.totals.impressions>0?precise(data.totals.position):'—']]})},
   {key:'ppc',title:'Google Ads',source:'Google Ads',icon:'◎',path:'ads'+query+'&summary=1',
    summary:data=>{
     const money=new Intl.NumberFormat('en-US',{style:'currency',currency:data.currency||'USD'});
-    return {period:dateRange(data.dateRange),metrics:[['Spend',money.format(data.totals.cost)],['Clicks',count(data.totals.clicks)],['Conversions',precise(data.totals.conversions)],['Impressions',count(data.totals.impressions)]]};
+    return {period:dateRange(data.dateRange),visual:overviewTrend('Daily ad clicks',data.daily.map(row=>[row.date,row.clicks])),
+     metrics:[['Spend',money.format(data.totals.cost)],['Clicks',count(data.totals.clicks)],['Conversions',precise(data.totals.conversions)],['Impressions',count(data.totals.impressions)]]};
    }},
   {key:'business',title:'Business Profile',source:'Google Business Profile',icon:'⌖',status:'Not connected',
    message:'Local visibility, calls, website clicks, and direction requests.'},
@@ -30,7 +34,7 @@ async function renderOverview(seq){
     metrics.push(['TikTok video views',views.length?fmt(views.reduce((sum,value)=>sum+value,0)):'—'],
      ['TikTok interactions',interactions.length?fmt(interactions.reduce((sum,value)=>sum+value,0)):'—']);
    }
-   if(metrics.length)return {period:'Current Meta followers · Recent TikTok lifetime totals',metrics};
+   if(metrics.length)return {period:'Current Meta followers · Recent TikTok lifetime totals',metrics,visual:overviewSocialVisual(data.meta)};
    if(data.meta||data.tiktok?.error)return {status:'Unavailable',message:'Social metrics could not be loaded. Open the report for details.'};
    return {status:'Not connected',message:'No live social metrics are available for this workspace yet.'};
   }}
@@ -93,12 +97,65 @@ function overviewTraffic(result){
  </article>`;
 }
 
+function overviewChange(current,prior){
+ if(!Number.isFinite(current)||!Number.isFinite(prior))return '';
+ const change=current-prior;
+ const amount=prior>0?`${(Math.abs(change)/prior*100).toFixed(1)}%`:fmt(Math.abs(change));
+ const direction=change>0?'up':change<0?'down':'flat';
+ const label=change===0?'No change':`${change>0?'↑ Up':'↓ Down'} ${amount}`;
+ return `<span class="overview-change ${direction}">${label} vs. prior period</span>`;
+}
+
+function overviewTrend(label,rows,change=''){
+ const points=rows.map(([date,value])=>{
+  const iso=date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
+  return {day:Date.parse(iso)/86400000,value};
+ }).filter(point=>Number.isFinite(point.day)&&Number.isFinite(point.value)).sort((a,b)=>a.day-b.day);
+ if(points.length<2)return {label,detail:'Too few reported days for a trend'};
+ const first=points[0].day,span=Math.max(1,points.at(-1).day-first);
+ const max=Math.max(1,...points.map(point=>point.value));
+ const coords=points.map(({day,value})=>({day,x:3+(day-first)*194/span,y:29-value*26/max}));
+ const segments=coords.slice(1).map(({day,x,y},i)=>{
+  const before=coords[i];
+  return day-before.day===1?`M${before.x},${before.y}L${x},${y}`:'';
+ }).join(' ');
+ return {label,change,detail:`Reported range ${fmt(Math.min(...points.map(point=>point.value)))}–${fmt(Math.max(...points.map(point=>point.value)))}`,
+  graphic:`<svg class="overview-mini-trend" viewBox="0 0 200 32" preserveAspectRatio="none" aria-hidden="true">
+   <line x1="3" y1="29" x2="197" y2="29"/><path d="${segments}"/>
+   ${coords.map(({x,y})=>`<circle cx="${x}" cy="${y}" r="1.2"/>`).join('')}
+  </svg>`};
+}
+
+function overviewSocialVisual(meta){
+ for(const [channel,name] of [['instagram','Instagram interactions'],['facebook','Facebook engagements']]){
+  const current=meta?.[channel]?.selected?.engagement,prior=meta?.[channel]?.prior?.engagement;
+  if(!Number.isFinite(current)||!Number.isFinite(prior))continue;
+  const max=Math.max(1,current,prior);
+  const dates=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  return {label:name,change:overviewChange(current,prior),
+   graphic:`<div class="overview-mini-bars">${[[meta.previous,prior],[meta.current,current]].map(([range,value])=>
+    `<div><span>${dates.formatRange(new Date(range.start),new Date(range.end))}</span><span class="bar-track" aria-hidden="true"><i style="width:${value/max*100}%"></i></span><strong>${fmt(value)}</strong></div>`
+   ).join('')}</div>`};
+ }
+ return {label:'Engagement comparison',detail:'Two comparable periods are needed'};
+}
+
 function overviewCard(card,result){
+ const visual=result.visual;
+ const emptyVisual=result.status==='Not connected'?'Available when connected':result.status==='Loading'?'Loading trend…':'Trend unavailable';
  return `<header class="overview-card-heading">
  <div class="overview-card-top"><div class="connection-icon" aria-hidden="true">${card.icon}</div><span class="status${result.metrics?' connected':''}">${esc(result.status||'Live data')}</span></div>
  <h2>${card.title}</h2><p>${card.source}</p>
  </header>
- <div class="overview-card-body" aria-live="polite">${result.metrics?`<p>${esc(result.period)}</p><dl>${result.metrics.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:`<p>${esc(result.message)}</p>`}</div>
+ <div class="overview-card-body" aria-live="polite">
+ <div class="overview-card-visual${visual?.graphic?'':' is-empty'}">
+  <strong>${esc(visual?.label||'Performance trend')}</strong>
+  ${visual?.graphic||''}
+  ${visual?.change||`<span>${esc(visual?.detail||emptyVisual)}</span>`}
+ </div>
+ <p>${esc(result.metrics?result.period:result.message)}</p>
+ ${result.metrics?`<dl>${result.metrics.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:''}
+ </div>
  <button type="button" class="pill pill-outline" data-overview-open="${card.key}" aria-label="Open ${card.title} report">Open report <span aria-hidden="true">↗</span></button>`;
 }
 

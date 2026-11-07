@@ -236,3 +236,90 @@
     font-size: 18px;
   }
 }
+
+.overview-card-visual {
+  display: grid;
+  grid-template-rows: auto 32px auto;
+  align-content: center;
+  gap: 4px;
+  min-height: 92px;
+  margin-bottom: 9px;
+  padding: 8px 9px;
+  border: 1px solid #e5edf1;
+  border-radius: 8px;
+  background: #f7fafb;
+  color: #536b79;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.overview-card-visual > strong {
+  color: #263f4d;
+  font-size: 11px;
+}
+
+.overview-card-visual.is-empty {
+  grid-template-rows: auto auto;
+  border-style: dashed;
+  background: transparent;
+}
+
+.overview-mini-trend {
+  display: block;
+  width: 100%;
+  height: 32px;
+}
+
+.overview-mini-trend line {
+  stroke: #c7d7df;
+  vector-effect: non-scaling-stroke;
+}
+
+.overview-mini-trend path {
+  fill: none;
+  stroke: #007ea8;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.overview-mini-trend circle {
+  fill: #007ea8;
+}
+
+.overview-mini-bars {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+}
+
+.overview-mini-bars > div {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) minmax(3ch, max-content);
+  align-items: center;
+  gap: 5px;
+}
+
+.overview-mini-bars .bar-track {
+  height: 5px;
+  margin: 0;
+}
+
+.overview-mini-bars > div:first-child i {
+  background: #687b8a;
+}
+
+.overview-mini-bars strong {
+  text-align: right;
+}
+
+.overview-change {
+  font-weight: 600;
+}
+
+.overview-change.up {
+  color: #08704e;
+}
+
+.overview-change.down {
+  color: #9e3838;
+}
