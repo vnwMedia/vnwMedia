@@ -22,7 +22,7 @@ CREATE INDEX sessions_expiry ON sessions(expires);
 CREATE TABLE oauth_attempts (
  state_hash TEXT PRIMARY KEY, browser_hash TEXT NOT NULL,
  verifier TEXT NOT NULL, nonce TEXT NOT NULL,
- purpose TEXT NOT NULL CHECK(purpose IN ('login','analytics','search')),
+ purpose TEXT NOT NULL CHECK(purpose IN ('login','analytics','search','ads')),
  session_hash TEXT, workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
  expires INTEGER NOT NULL
 );
@@ -43,3 +43,5 @@ CREATE TABLE audit_events (
 CREATE TABLE rate_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL);
 
 CREATE TABLE IF NOT EXISTS search_connections(workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,site_url TEXT,refresh_cipher TEXT NOT NULL,google_email TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'connected',updated_at INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS ads_connections(workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,customer_id TEXT,refresh_cipher TEXT NOT NULL,google_email TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'connected',updated_at INTEGER NOT NULL);

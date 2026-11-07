@@ -76,3 +76,10 @@ With explicit terms approval enabled Business Profile Performance API; observed 
 ### Provider approval applications submitted — November 6, 2026
 
 User confirmed this is the organization's first GBP API application. Selected No for existing allowlisted project in Google's workflow. Submission completed: Google opened support case `2-7551000041326`, with displayed review estimate 7–10 business days. Do not submit duplicate requests. Contact/application account remains `vnwmedia.seo@gmail.com`; portal project number `249859853501`. Last refreshed Google Ads Explorer access application still says under review; current access Test. Live Ads and GBP connector implementation/authorization remain pending; do not present them as connected.
+
+
+### Ads connector deployment — November 6, 2026
+
+Google Cloud Ads API Overview now shows Explorer access approved (2,880 production operations/day). Implemented encrypted per-workspace Ads connections, separate agency-only OAuth, validated production client-account assignment, fixed Google Ads v26 search-only endpoints, server-assigned customer IDs, account-timezone 30/90 complete-day ranges, cost micros conversion, fractional conversions, daily traffic, campaign spend/comparison tables and CSV. No Ads mutation routes or requests are implemented. Google OAuth's adwords scope itself is broader than read-only, so final consent must explain that accurately and require action-time confirmation. Tests (26) passed, including new tenant boundaries, admin-only assignment, account mismatch denial, search-only requests, currency conversion and separate Ads OAuth scope.
+
+Connector deployed only to the temporary Hostinger app; no main website sources or configurations changed. Authorization reached Google verification for `vnwmedia.seo@gmail.com`; native Touch ID/passkey prompt requires user completion. Customer assignment and actual live Ads report remain pending. Intended Harlem account `3636253565`. A local metric-grid styling correction is prepared and still needs inclusion in the next portal upload.

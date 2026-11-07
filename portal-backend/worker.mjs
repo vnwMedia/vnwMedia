@@ -1,6 +1,7 @@
 import {now,fail,random,hash,cookie,setCookie,sameOrigin,session,admin,workspaceAccess,encrypt,body,limit,audit} from './security.mjs';
 import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,getAnalytics} from './google.mjs';
 import {SEARCH_SCOPE,searchRequest,getSearchReport} from './search-console.mjs';
+import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
 const json=(data,status=200)=>Response.json(data,{status});
 const redirect=(path,cookies=[])=>{const headers=new Headers({Location:path});for(const c of cookies) headers.append('Set-Cookie',c);return new Response(null,{status:303,headers});};
 function configured(env) { return !!(env.DB&&env.GOOGLE_CLIENT_SECRET&&env.TOKEN_ENCRYPTION_KEY&&env.GOOGLE_CLIENT_ID&&!env.GOOGLE_CLIENT_ID.startsWith('REPLACE')&&env.PORTAL_ORIGIN?.startsWith('https://')&&!env.PORTAL_ORIGIN.includes('.invalid')); }
@@ -14,6 +15,7 @@ async function beginOAuth(req,env,purpose,user=null,workspaceId=null) {
  const params={client_id:env.GOOGLE_CLIENT_ID,redirect_uri:env.PORTAL_ORIGIN+'/auth/google/callback',response_type:'code',scope:'openid email',state,nonce,code_challenge:await hash(verifier),code_challenge_method:'S256',prompt:'select_account'};
  if(purpose==='analytics') Object.assign(params,{login_hint:'vnwmedia.seo@gmail.com',scope:'openid email '+ANALYTICS_SCOPE,access_type:'offline',prompt:'consent select_account'});
  if(purpose==='search') Object.assign(params,{scope:'openid email '+SEARCH_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:'vnwmedia.seo@gmail.com'});
+ if(purpose==='ads') Object.assign(params,{scope:'openid email '+ADS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:'vnwmedia.seo@gmail.com'});
  url.search=new URLSearchParams(params).toString();return redirect(url.href,[setCookie('__Host-vnw-oauth',browser,600)]);
 }
 async function callback(req,env,url) {
@@ -47,6 +49,15 @@ async function callback(req,env,url) {
   const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,attempt.workspace_id);
   await env.DB.prepare("INSERT INTO search_connections(workspace_id,site_url,refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?) ON CONFLICT(workspace_id) DO UPDATE SET site_url=NULL,refresh_cipher=excluded.refresh_cipher,google_email=excluded.google_email,status='connected',updated_at=excluded.updated_at").bind(attempt.workspace_id,cipher,identity.email,now()).run();
   await audit(env,user,attempt.workspace_id,'search_authorized');
+  return redirect('/client-login/?workspace='+encodeURIComponent(attempt.workspace_id),[cleared]);
+ }
+ if(attempt.purpose==='ads') {
+  if(identity.email.toLowerCase()!=='vnwmedia.seo@gmail.com') fail(403,'agency_account_required');
+  if(!tokens.scope?.split(' ').includes(ADS_SCOPE)) fail(403,'ads_consent_required');
+  if(!tokens.refresh_token) fail(409,'offline_access_required');
+  const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,attempt.workspace_id);
+  await env.DB.prepare("INSERT INTO ads_connections(workspace_id,customer_id,refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?) ON CONFLICT(workspace_id) DO UPDATE SET customer_id=NULL,refresh_cipher=excluded.refresh_cipher,google_email=excluded.google_email,status='connected',updated_at=excluded.updated_at").bind(attempt.workspace_id,cipher,identity.email,now()).run();
+  await audit(env,user,attempt.workspace_id,'ads_authorized');
   return redirect('/client-login/?workspace='+encodeURIComponent(attempt.workspace_id),[cleared]);
  }
  if(identity.email.toLowerCase()!=='vnwmedia.seo@gmail.com')fail(403,'agency_account_required');
@@ -86,7 +97,7 @@ async function route(req,env) {
    await env.DB.prepare('INSERT INTO workspaces(id,name) VALUES(?,?)').bind(id,name).run();await audit(env,user,id,'workspace_created');
    return json({id,name},201);
   }
-  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-connection|search-authorize|search-property)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
+  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
   if(!match) fail(404,'not_found');
   const [,id,action,memberId]=match;
   await workspaceAccess(env,user,id);
@@ -115,6 +126,17 @@ async function route(req,env) {
    const row=await env.DB.prepare('SELECT * FROM search_connections WHERE workspace_id=?').bind(id).first();
    if(!row?.site_url)fail(409,'search_not_connected');return json(await getSearchReport(env,row,days));
   }
+  if(action==='ads-connection'&&req.method==='GET') {
+   const row=await env.DB.prepare('SELECT customer_id,status,google_email FROM ads_connections WHERE workspace_id=?').bind(id).first();
+   return json({connected:!!row?.customer_id,customerId:row?.customer_id||null,status:row?.status||'not_connected',...(user.is_admin===1?{googleEmail:row?.google_email||null}:{})});
+  }
+  if(action==='ads'&&req.method==='GET') {
+   await limit(env,'ads:'+user.id+':'+id,12);
+   if([...url.searchParams.keys()].some(k=>k!=='days'))fail(400,'unsupported_parameter');
+   const days=Number(url.searchParams.get('days')||30);if(![30,90].includes(days))fail(400,'invalid_date_range');
+   const row=await env.DB.prepare('SELECT * FROM ads_connections WHERE workspace_id=?').bind(id).first();
+   if(!row?.customer_id)fail(409,'ads_not_connected');return json(await getAdsReport(env,row,days));
+  }
   admin(user);await limit(env,'admin:'+user.id,30);
   if(action==='search-authorize'&&req.method==='POST') {
    const result=await beginOAuth(req,env,'search',user,id),response=json({url:result.headers.get('Location')});response.headers.set('Set-Cookie',result.headers.get('Set-Cookie'));return response;
@@ -129,6 +151,18 @@ async function route(req,env) {
   }
   if(action==='search-connection'&&req.method==='DELETE') {
    await env.DB.batch([env.DB.prepare('DELETE FROM search_connections WHERE workspace_id=?').bind(id),env.DB.prepare("DELETE FROM oauth_attempts WHERE workspace_id=? AND purpose='search'").bind(id)]);await audit(env,user,id,'search_disconnected');return json({ok:true});
+  }
+  if(action==='ads-authorize'&&req.method==='POST') {
+   const result=await beginOAuth(req,env,'ads',user,id),response=json({url:result.headers.get('Location')});response.headers.set('Set-Cookie',result.headers.get('Set-Cookie'));return response;
+  }
+  if(action==='ads-customer'&&req.method==='POST') {
+   const input=await body(req),customerId=String(input.customerId||'').replaceAll('-','');if(!/^\d{10}$/.test(customerId))fail(400,'invalid_ads_customer');
+   const row=await env.DB.prepare('SELECT * FROM ads_connections WHERE workspace_id=?').bind(id).first();if(!row)fail(409,'ads_not_connected');
+   const read=await adsReader(env,row);const customer=await adsCustomer(read,customerId);
+   await env.DB.prepare('UPDATE ads_connections SET customer_id=?,updated_at=? WHERE workspace_id=? AND refresh_cipher=?').bind(customerId,now(),id,row.refresh_cipher).run();await audit(env,user,id,'ads_customer_assigned');return json({ok:true,name:customer.descriptiveName});
+  }
+  if(action==='ads-connection'&&req.method==='DELETE') {
+   await env.DB.batch([env.DB.prepare('DELETE FROM ads_connections WHERE workspace_id=?').bind(id),env.DB.prepare("DELETE FROM oauth_attempts WHERE workspace_id=? AND purpose='ads'").bind(id)]);await audit(env,user,id,'ads_disconnected');return json({ok:true});
   }
   if(action==='authorize'&&req.method==='POST') {
    const result=await beginOAuth(req,env,'analytics',user,id);const response=json({url:result.headers.get('Location')});response.headers.set('Set-Cookie',result.headers.get('Set-Cookie'));return response;

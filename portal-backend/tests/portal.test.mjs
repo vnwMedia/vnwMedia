@@ -76,3 +76,20 @@ test('Search Console enforces tenant and admin boundaries, fixed site assignment
  }finally{globalThis.fetch=originalFetch;}
 });
 test('Search Console OAuth requests readonly scope and agency account hint',async()=>{const env=await setup();const result=await worker.fetch(request('/api/workspaces/alpha/search-authorize','admin','POST',{}),env);assert.equal(result.status,200);const url=new URL((await result.json()).url);assert(url.searchParams.get('scope').includes('webmasters.readonly'));assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert(!url.searchParams.get('scope').includes('analytics'));});
+test('Ads reports enforce tenant boundaries and use only assigned customer with search-only requests',async()=>{
+ const env=await setup();await env.DB.prepare('INSERT INTO ads_connections VALUES(?,?,?,?,?,?)').bind('alpha','3636253565',await encrypt('ads-alpha',env.TOKEN_ENCRYPTION_KEY,'alpha'),'vnwmedia.seo@gmail.com','connected',now()).run();
+ assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads','bob'),env)).status,404);
+ assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads-authorize','alice','POST',{}),env)).status,403);
+ assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads?customerId=9999999999'),env)).status,400);
+ const info=await (await worker.fetch(request('/api/workspaces/alpha/ads-connection'),env)).text();assert(!info.includes('gmail'));assert(!info.includes('cipher'));
+ const calls=[];mockGoogle(async(url,options)=>{
+  if(url.endsWith('/token'))return Response.json({access_token:'ads-access'});const payload=JSON.parse(options.body);calls.push({url,payload});
+  if(payload.query.startsWith('SELECT customer.id'))return Response.json({results:[{customer:{id:'3636253565',descriptiveName:'Harlem',currencyCode:'USD',timeZone:'America/New_York',manager:false,testAccount:false}}]});
+  if(payload.query.includes('FROM campaign'))return Response.json({results:[{campaign:{id:'1',name:'HELP_Ads_May_25',status:'ENABLED',advertisingChannelType:'SEARCH'},metrics:{impressions:'100',clicks:'10',costMicros:'123450000',conversions:2.5,conversionsValue:300}}]});
+  return Response.json({results:[{segments:{date:'2026-11-01'},metrics:{impressions:'100',clicks:'10',costMicros:'123450000',conversions:2.5,conversionsValue:300}}]});
+ });
+ try{const response=await worker.fetch(request('/api/workspaces/alpha/ads'),env);assert.equal(response.status,200);const r=await response.json();assert.equal(r.totals.cost,123.45);assert.equal(r.totals.conversions,2.5);assert.equal(r.currency,'USD');assert.equal(r.campaigns[0].name,'HELP_Ads_May_25');assert(calls.every(c=>c.url==='https://googleads.googleapis.com/v26/customers/3636253565/googleAds:search'));assert(calls.every(c=>Object.keys(c.payload).every(k=>['query','pageToken'].includes(k))));
+ mockGoogle(async url=>url.endsWith('/token')?Response.json({access_token:'ads-access'}):Response.json({error:{details:[]}},{status:403}));assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads-customer','admin','POST',{customerId:'999-999-9999'}),env)).status,409);assert.equal(env.DB.sql.prepare('SELECT customer_id FROM ads_connections').get().customer_id,'3636253565');
+ }finally{globalThis.fetch=originalFetch;}
+});
+test('Ads OAuth hints agency account and requests the Google Ads scope separately',async()=>{const env=await setup();const response=await worker.fetch(request('/api/workspaces/alpha/ads-authorize','admin','POST',{}),env);assert.equal(response.status,200);const url=new URL((await response.json()).url);assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert(url.searchParams.get('scope').includes('/auth/adwords'));assert(!url.searchParams.get('scope').includes('analytics'));});

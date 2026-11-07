@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS oauth_attempts (
  browser_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  verifier VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  nonce VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- purpose ENUM('login','analytics','search') NOT NULL,
+ purpose ENUM('login','analytics','search','ads') NOT NULL,
  session_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin,
  workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin,
  expires BIGINT NOT NULL, INDEX oauth_expiry(expires),
@@ -60,6 +60,13 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 CREATE TABLE IF NOT EXISTS search_connections (
  workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
  site_url VARCHAR(512), refresh_cipher TEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ google_email VARCHAR(254) NOT NULL, status ENUM('connected','reauthorize') NOT NULL DEFAULT 'connected', updated_at BIGINT NOT NULL,
+ FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ads_connections (
+ workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ customer_id VARCHAR(10), refresh_cipher TEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  google_email VARCHAR(254) NOT NULL, status ENUM('connected','reauthorize') NOT NULL DEFAULT 'connected', updated_at BIGINT NOT NULL,
  FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
