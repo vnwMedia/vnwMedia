@@ -17,7 +17,7 @@ async function renderSocial(seq){
   const report=meta?.[key],unavailable=meta&&Object.hasOwn(meta,key)&&!report;
   const status=unavailable?'Meta could not return this report. Check the portal’s reporting access.':url?'Channel identified. Reporting authorization is pending.':'No channel assigned to this workspace.';
   const badge=report?'LIVE DATA':unavailable?'UNAVAILABLE':url?'AUTHORIZATION PENDING':'NOT CONNECTED';
-  return `<article class="card">${cardHead(name,description,badge)}${report?renderMetaPosts(key,report,meta):`<p>${status}</p>`}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open ${name} channel ↗</a></p>`:''}</article>`;
+  return `<article class="card${report?' social-meta-card':''}">${cardHead(name,description,badge)}${report?renderMetaPosts(key,report,meta):`<p>${status}</p>`}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open ${name} channel ↗</a></p>`:''}</article>`;
  }).join('')+'</div>';
  const applyRange=(start,end)=>{
   state.metaRange={workspace:state.workspace.id,start,end};
@@ -98,7 +98,7 @@ function renderSocialComparison(report,facebook){
   return {name,selected,prior,change,delta:change==null?'—':`${change>0?'+':''}${value(change)}${percent}`};
  });
  const rows=metrics.map(({name,selected,prior,delta})=>`<tr><th scope="row">${name}</th><td class="number">${value(selected)}</td><td class="number">${value(prior)}</td><td class="number">${delta}</td></tr>`);
- return `<section style="margin-top:20px"><h3>Period comparison</h3>${renderSocialComparisonChart(metrics,value)}<div class="table-wrap"><table><thead><tr><th>Metric</th><th class="number">Selected</th><th class="number">Prior</th><th class="number">Change</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="fine">${facebook?'Facebook reach is average daily unique viewers.':'Instagram reach is unique accounts over the selected range.'} Net followers are follows minus unfollows.</p></section>`;
+ return `<section><h3>Period comparison</h3>${renderSocialComparisonChart(metrics,value)}<div class="table-wrap"><table><thead><tr><th>Metric</th><th class="number">Selected</th><th class="number">Prior</th><th class="number">Change</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="fine">${facebook?'Facebook reach is average daily unique viewers.':'Instagram reach is unique accounts over the selected range.'} Net followers are follows minus unfollows.</p></section>`;
 }
 
 function renderSocialComparisonChart(metrics,value){
@@ -136,7 +136,7 @@ function renderFacebookCharts(report){
  const points=(report.views||[]).filter(day=>typeof day.date==='string'&&Number.isFinite(day.total))
   .sort((a,b)=>a.date.localeCompare(b.date)).map(day=>({dimensions:[day.date],value:day.total}));
  const total=points.reduce((sum,point)=>sum+point.value,0);
- return `<section style="margin-top:20px"><h3>Daily Facebook views</h3><p>${points.length?`${fmt(total)} views across ${points.length} reported days in the selected range.`:'Meta returned no daily views for the selected dates.'}</p>${points.length?trendChart(points):''}</section>`+
+ return `<section><h3>Daily Facebook views</h3><p>${points.length?`${fmt(total)} views across ${points.length} reported days in the selected range.`:'Meta returned no daily views for the selected dates.'}</p>${points.length?trendChart(points):''}</section>`+
  renderSocialRanking('Most shared Facebook posts',report.posts,post=>post.shares,'shares');
 }
 
@@ -159,7 +159,7 @@ function renderInstagramCharts(report){
  });
  const gradient=segments.map(item=>`${item.color} ${item.start}% ${item.end}%`).join(',');
  const donutChart=total?`<div class="donut-wrap"><div class="donut" aria-hidden="true" style="border-radius:50%;background:radial-gradient(circle,#fff 54%,transparent 55%),conic-gradient(${gradient})"></div><div class="legend">${segments.map(item=>`<div class="legend-row"><span class="legend-name"><i class="legend-dot" style="background:${item.color}"></i>${esc(item.name)}</span><strong>${fmt(item.value)} (${item.percent.toFixed(1)}%)</strong></div>`).join('')}</div></div>`:'<p>No likes or comments were reported for these posts.</p>';
- return `<section style="margin-top:20px"><h3>Instagram engagement by format</h3><p>Share of reported likes and comments on the latest ${report.posts.length} posts.</p>${donutChart}</section>`+
+ return `<section><h3>Instagram engagement by format</h3><p>Share of reported likes and comments on the latest ${report.posts.length} posts.</p>${donutChart}</section>`+
  renderSocialRanking('Most engaged Instagram posts',report.posts,interactions,'likes and comments');
 }
 
@@ -170,5 +170,5 @@ function renderSocialRanking(title,posts,metric,unit){
   const label=post.title?.trim().slice(0,75)||post.type||'Post';
   return `<tr><td>${esc(label)}<br><small>${esc(post.date?.slice(0,10)||'')}</small><span class="bar-track" aria-hidden="true"><i style="width:${value/ranked[0].value*100}%"></i></span></td><td class="number">${fmt(value)}</td></tr>`;
  });
- return `<section style="margin-top:20px"><h3>${title}</h3><p>Top posts from the latest ${posts.length} returned by Meta. Counts are post totals.</p>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Post</th><th class="number">${unit}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p>No ${unit} were reported for these posts.</p>`}</section>`;
+ return `<section><h3>${title}</h3><p>Top posts from the latest ${posts.length} returned by Meta. Counts are post totals.</p>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Post</th><th class="number">${unit}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p>No ${unit} were reported for these posts.</p>`}</section>`;
 }

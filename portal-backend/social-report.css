@@ -1,0 +1,57 @@
+.connection-grid .social-meta-card {
+  padding: 18px;
+}
+
+.social-meta-card section {
+  margin-top: 20px;
+  padding: 0;
+}
+
+.social-meta-card section h3 {
+  margin: 0 0 6px;
+}
+
+.connection-grid .social-meta-card h2 {
+  margin: 2px 0 5px;
+}
+
+.connection-grid .social-meta-card p {
+  min-height: 0;
+  margin: 4px 0 0;
+}
+
+.social-meta-card .table-wrap {
+  margin-top: 9px;
+}
+
+.social-meta-card th,
+.social-meta-card td {
+  padding-block: 8px;
+}
+
+.social-meta-card .chart {
+  height: auto;
+  max-height: 200px;
+  margin-top: 8px;
+}
+
+.social-meta-card .donut-wrap {
+  justify-content: start;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 0;
+}
+
+.social-meta-card .donut {
+  width: 124px;
+  height: 124px;
+}
+
+.social-meta-card .legend {
+  max-width: 225px;
+}
+
+.connection-grid .social-meta-card details {
+  margin-top: 10px;
+  padding-top: 8px;
+}
