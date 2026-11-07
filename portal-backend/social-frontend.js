@@ -32,8 +32,21 @@ async function renderSocial(seq){
 }
 
 function renderSocialDates(meta){
- const dateInput=(name,label,value)=>`<label>${label}<input name="${name}" type="date" min="${esc(meta.earliest)}" max="${esc(meta.latest)}" value="${esc(value)}" required></label>`;
- return `<article class="card" style="margin-bottom:16px">${cardHead('Compare social performance','Select up to 30 complete days. The default uses matching dates in the two most recent completed months.','META INSIGHTS')}<form class="portal-form" id="meta-date-range">${dateInput('start','Start date',meta.current.start)}${dateInput('end','End date',meta.current.end)}<div><button class="pill pill-blue" type="submit">Apply dates</button> <button class="pill pill-outline" id="meta-date-reset" type="button">Reset dates</button></div><p id="meta-date-message" role="status"></p></form><p>Selected ${esc(meta.current.start)} to ${esc(meta.current.end)} · ${esc(meta.comparison)} ${esc(meta.previous.start)} to ${esc(meta.previous.end)}</p></article>`;
+ const format=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+ const period=({start,end})=>esc(format.formatRange(new Date(start),new Date(end)));
+ const dateInput=(name,label,value)=>`<label style="display:grid;gap:4px;font-size:11px">${label}<input name="${name}" type="date" min="${esc(meta.earliest)}" max="${esc(meta.latest)}" value="${esc(value)}" required></label>`;
+ return `<details class="card" style="margin-bottom:16px;padding:12px 16px">
+  <summary style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;cursor:pointer">
+   <span><strong>${period(meta.current)}</strong> <span class="fine">vs. ${period(meta.previous)} · ${esc(meta.comparison)}</span></span>
+   <span style="font-weight:600;color:#006c91">Change dates <span aria-hidden="true">▾</span></span>
+  </summary>
+  <form id="meta-date-range" style="display:flex;align-items:end;flex-wrap:wrap;gap:8px 12px;margin-top:12px">
+   ${dateInput('start','Start date',meta.current.start)}${dateInput('end','End date',meta.current.end)}
+   <button class="pill pill-blue" type="submit">Apply dates</button><button class="pill pill-outline" id="meta-date-reset" type="button">Reset dates</button>
+   <span id="meta-date-message" role="status"></span>
+  </form>
+  <p class="fine" style="margin-top:8px">Select up to 30 complete days.</p>
+ </details>`;
 }
 
 function renderSocialComparison(report,facebook){
