@@ -153,6 +153,10 @@
   width: 100%;
 }
 
+.overview-card-heading {
+  container-type: inline-size;
+}
+
 .overview-card-top {
   display: flex;
   align-items: center;
@@ -165,14 +169,8 @@
   flex: none;
 }
 
-.overview-card-source {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.overview-card-source .status {
+.overview-card-top .status {
+  margin-inline-start: auto;
   white-space: nowrap;
   flex: none;
 }
@@ -233,9 +231,23 @@
   }
 }
 
-@media (max-width: 340px) {
-  .overview-card h2 {
-    font-size: 18px;
+@container (max-width: 295px) {
+  .overview-card-top {
+    gap: 6px;
+  }
+
+  .overview-card-top .connection-icon {
+    width: 26px;
+    height: 26px;
+    font-size: 15px;
+  }
+
+  .overview-card-top h2 {
+    font-size: clamp(11px, calc(9cqi - 5px), 21px);
+  }
+
+  .overview-card-top .status {
+    padding-inline: 5px;
   }
 }
 

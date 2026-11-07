@@ -146,8 +146,11 @@ function overviewCard(card,result){
  const visual=result.visual;
  const emptyVisual=result.status==='Not connected'?'Available when connected':result.status==='Loading'?'Loading trend…':'Trend unavailable';
  return `<header class="overview-card-heading">
- <div class="overview-card-top"><div class="connection-icon" aria-hidden="true">${card.icon}</div><h2>${card.title}</h2></div>
- <div class="overview-card-source"><p>${card.source}</p><span class="status${result.metrics?' connected':''}">${esc(result.status||'Live data')}</span></div>
+ <div class="overview-card-top">
+  <div class="connection-icon" aria-hidden="true">${card.icon}</div><h2>${card.title}</h2>
+  <span class="status${result.metrics?' connected':''}">${esc(result.status||'Live data')}</span>
+ </div>
+ <p>${card.source}</p>
  </header>
  <div class="overview-card-body" aria-live="polite">
  <div class="overview-card-visual${visual?.graphic?'':' is-empty'}">

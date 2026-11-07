@@ -6,8 +6,8 @@ rmSync(output,{recursive:true,force:true});mkdirSync(join(output,'client-login')
 let html=readFileSync(join(root,'client-login.html'),'utf8').replace('data-portal-mode="demo"','data-portal-mode="secure"');
 html=html.replace(/<link rel="canonical"[^>]+>/,'').replace(/<script defer src="site-clean-urls[^>]+><\/script>/,'').replace('<head>','<head><base href="/">');
 html=html.replace('href="index.html"','href="https://vnwmedia.net/"').replace('href="contact.html"','href="https://vnwmedia.net/contact/"');
-html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-overview-25');
-html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-overview-25');
+html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-overview-26');
+html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-overview-26');
 html=html.replace('<div class="nav-divider"></div>', '<button data-view="social"><span aria-hidden="true">▷</span> Social media</button><div class="nav-divider"></div>');
 html=html.replace('<span id="footer-status">', '<nav aria-label="Portal information" style="display:flex;gap:1rem;flex-wrap:wrap"><a href="/about/">About the portal</a><a href="/terms-of-service/">Terms of Service</a><a href="/privacy-policy/">Privacy Policy</a></nav><span id="footer-status">');
 writeFileSync(join(output,'client-login/index.html'),html);
