@@ -22,7 +22,7 @@ CREATE INDEX sessions_expiry ON sessions(expires);
 CREATE TABLE oauth_attempts (
  state_hash TEXT PRIMARY KEY, browser_hash TEXT NOT NULL,
  verifier TEXT NOT NULL, nonce TEXT NOT NULL,
- purpose TEXT NOT NULL CHECK(purpose IN ('login','analytics','search','ads')),
+ purpose TEXT NOT NULL CHECK(purpose IN ('login','analytics','search','ads','drive')),
  session_hash TEXT, workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
  expires INTEGER NOT NULL
 );
@@ -51,4 +51,18 @@ CREATE TABLE IF NOT EXISTS keyword_ranking_months (
  month TEXT NOT NULL,
  snapshot TEXT NOT NULL,
  PRIMARY KEY(workspace_id,month)
+);
+
+CREATE TABLE IF NOT EXISTS drive_connections (
+ workspace_id VARCHAR(36) PRIMARY KEY,
+ refresh_cipher TEXT NOT NULL,
+ google_email VARCHAR(254) NOT NULL,
+ status VARCHAR(24) NOT NULL DEFAULT 'connected',
+ folder_id VARCHAR(128), client_prefix VARCHAR(120),
+ next_check BIGINT NOT NULL DEFAULT 0, lease_id VARCHAR(36), lease_until BIGINT NOT NULL DEFAULT 0,
+ last_check BIGINT, last_error VARCHAR(64), last_imported INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS drive_report_files (
+ workspace_id VARCHAR(36) NOT NULL, file_id VARCHAR(128) NOT NULL, modified_time VARCHAR(64) NOT NULL,
+ PRIMARY KEY(workspace_id,file_id)
 );

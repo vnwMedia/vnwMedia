@@ -142,3 +142,14 @@ test('ranking year rolls through December and January with empty incoming months
   globalThis.Date = RealDate;
  }
 });
+
+test('Drive authorization and controls are admin-only and tenant bound',async()=>{
+ const env=await setup();
+ for(const [suffix,method]of [['drive-connection','GET'],['drive-authorize','POST'],['drive-source','POST'],['drive-sync','POST']]){
+  assert.equal((await worker.fetch(request('/api/workspaces/beta/'+suffix,'alice',method,method==='POST'?{}:undefined),env)).status,404);
+  assert.equal((await worker.fetch(request('/api/workspaces/alpha/'+suffix,'alice',method,method==='POST'?{}:undefined),env)).status,403);
+ }
+ const response=await worker.fetch(request('/api/workspaces/alpha/drive-authorize','admin','POST',{}),env);
+ assert.equal(response.status,200);const url=new URL((await response.json()).url);
+ assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert.match(url.searchParams.get('scope'),/drive.readonly/);assert(!url.searchParams.get('scope').includes('drive.file'));
+});

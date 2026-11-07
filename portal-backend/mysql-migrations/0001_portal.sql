@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS oauth_attempts (
  browser_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  verifier VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  nonce VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- purpose ENUM('login','analytics','search','ads') NOT NULL,
+ purpose ENUM('login','analytics','search','ads','drive') NOT NULL,
  session_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin,
  workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin,
  expires BIGINT NOT NULL, INDEX oauth_expiry(expires),
@@ -77,4 +77,18 @@ CREATE TABLE IF NOT EXISTS keyword_ranking_months (
  snapshot MEDIUMTEXT NOT NULL,
  PRIMARY KEY(workspace_id,month),
  FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS drive_connections (
+ workspace_id VARCHAR(36) PRIMARY KEY,
+ refresh_cipher TEXT NOT NULL,
+ google_email VARCHAR(254) NOT NULL,
+ status VARCHAR(24) NOT NULL DEFAULT 'connected',
+ folder_id VARCHAR(128), client_prefix VARCHAR(120),
+ next_check BIGINT NOT NULL DEFAULT 0, lease_id VARCHAR(36), lease_until BIGINT NOT NULL DEFAULT 0,
+ last_check BIGINT, last_error VARCHAR(64), last_imported INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS drive_report_files (
+ workspace_id VARCHAR(36) NOT NULL, file_id VARCHAR(128) NOT NULL, modified_time VARCHAR(64) NOT NULL,
+ PRIMARY KEY(workspace_id,file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

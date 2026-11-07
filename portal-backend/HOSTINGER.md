@@ -90,3 +90,35 @@ Connector deployed only to the temporary Hostinger app; no main website sources 
 User completed Google passkey verification and explicitly approved Google's broad Ads OAuth permission after being informed it includes see/edit/create/delete access. Portal implementation still uses only googleAds:search; no mutation routes exist. Authorized agency account `vnwmedia.seo@gmail.com`; validated and assigned Harlem production customer `3636253565`. Live report for Oct 7–Nov 5 returned $3,719.89 spend, 850 clicks, 15,906 impressions, 76 conversions, 5.34% CTR and $48.95 cost/conversion. Campaigns include HELP_Ads_May_25 ($2,856.77) and HELP_Website_Traffic ($863.12), plus paused zero-activity campaigns. The 90-day view also succeeded (Aug 8–Nov 5, $11,452.41 spend). These periods differ from October-only Drive reports.
 
 Final layout package uses existing responsive metrics grid and cache-versioned portal script. No main website source changes, tracking edits, DNS edits, or campaign/budget/bid edits were made. GBP approval remains pending case 2-7551000041326.
+
+## November 6: automatic SEO report import and monthly Ads call reports
+
+Portal-only release adds a per-workspace Drive read-only connection, restricted in code to
+vnwmedia.seo@gmail.com. Admin assigns the reports parent folder and exact client filename
+prefix. Discovery follows SEO year folders, Archive, and monthly folders, downloading only
+matching monthly SEO Report.xlsx files, never invoices. New year folders under the same
+parent are discovered automatically. The dashboard retains its rolling 12-month display.
+Files are imported idempotently by Drive ID and modification time; unrecognized formats,
+duplicate monthly reports and date mismatches produce a visible failure rather than guessed
+ranks. Source file metadata accompanies imported snapshots. Refresh tokens stay encrypted
+in the portal database. A database lease bounds concurrent imports and failed jobs retry
+later. The server checks due work each minute while running.
+
+A separate Hostinger cron job for aquamarine-sardine-230177.hostingersite.com wakes
+/api/scheduled/drive daily (0 0 * * *). The endpoint returns only a generic success;
+it accepts no workspace, folder, token or other parameters and runs only due, configured
+imports. It cannot disclose reports. The Google Drive API is enabled in the dedicated
+portal Google Cloud project. Drive OAuth authorization and source assignment still require
+live verification before considering automatic imports activated.
+
+PPC uses Google Ads exclusively, with optional validated calendar month selection in the
+account time zone, current month capped at yesterday, and call_view details retrieved from
+the server-assigned customer. A separate call report failure does not hide campaign data.
+Google Ads API v26 call_view does not expose full caller numbers or campaign attribution;
+the UI states this limitation and never infers those fields. No PPC spreadsheet data is
+imported. No campaigns, budgets, website files or main-site configuration were changed.
+
+Validation: 37 automated checks passed, including calendar month boundaries, call query
+customer/date constraints, Drive tenant/admin controls, workbook position parsing and
+invoice exclusions. Actual November Harlem workbook parsed as 50 keywords, 34 recorded
+positions. Private client workbooks and credentials are excluded from the release and Git.

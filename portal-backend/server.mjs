@@ -6,6 +6,7 @@ import {resolve,extname,sep} from 'node:path';
 import {Readable} from 'node:stream';
 import {pathToFileURL} from 'node:url';
 import worker from './worker.mjs';
+import {syncDueDrive} from './drive-reports.mjs';
 import {MySQLDatabase} from './mysql.mjs';
 const publicRoot=fileURLToPath(new URL('./public/',import.meta.url));
 const contentTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml'};
@@ -44,6 +45,7 @@ export async function start(){
  }
  const port=Number(process.env.PORT||3000),server=createApp(env).listen(port,'0.0.0.0',()=>console.log('VNW client portal server listening.'));
  // Hostinger can suspend idle processes; opportunistic cleanup also runs on normal requests below.
+ const syncTimer=setInterval(()=>syncDueDrive(env).catch(()=>{}),60000);syncTimer.unref();server.on('close',()=>clearInterval(syncTimer));
  let lastClean=0;server.on('request',()=>{if(env.DB&&Date.now()-lastClean>3600000){lastClean=Date.now();worker.scheduled(null,env).catch(()=>{});}});
  return {server,env};
 }
