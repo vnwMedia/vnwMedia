@@ -156,9 +156,8 @@
 .overview-card-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 9px;
+  margin-bottom: 7px;
 }
 
 .overview-card-top .connection-icon {
@@ -166,7 +165,14 @@
   flex: none;
 }
 
-.overview-card-top .status {
+.overview-card-source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.overview-card-source .status {
   white-space: nowrap;
   flex: none;
 }
@@ -182,10 +188,6 @@
   margin: 0;
   font-size: 11px;
   line-height: 1.4;
-}
-
-.overview-card-heading p {
-  margin-top: 4px;
 }
 
 .overview-card-body > p {
