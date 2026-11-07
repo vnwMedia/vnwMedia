@@ -6,8 +6,8 @@ rmSync(output,{recursive:true,force:true});mkdirSync(join(output,'client-login')
 let html=readFileSync(join(root,'client-login.html'),'utf8').replace('data-portal-mode="demo"','data-portal-mode="secure"');
 html=html.replace(/<link rel="canonical"[^>]+>/,'').replace(/<script defer src="site-clean-urls[^>]+><\/script>/,'').replace('<head>','<head><base href="/">');
 html=html.replace('href="index.html"','href="https://vnwmedia.net/"').replace('href="contact.html"','href="https://vnwmedia.net/contact/"');
-html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-overview-19');
-html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-overview-19');
+html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-overview-20');
+html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-overview-20');
 html=html.replace('<div class="nav-divider"></div>', '<button data-view="social"><span aria-hidden="true">▷</span> Social media</button><div class="nav-divider"></div>');
 html=html.replace('<span id="footer-status">', '<nav aria-label="Portal information" style="display:flex;gap:1rem;flex-wrap:wrap"><a href="/about/">About the portal</a><a href="/terms-of-service/">Terms of Service</a><a href="/privacy-policy/">Privacy Policy</a></nav><span id="footer-status">');
 writeFileSync(join(output,'client-login/index.html'),html);
@@ -21,6 +21,7 @@ portalJS=portalJS.replace("  if(view==='connections')", "  if(!demo&&view==='ove
 portalJS=portalJS.replace("$('#export').hidden=['connections','admin','social'].includes(view);", "$('#export').hidden=['connections','admin','social'].includes(view)||(!demo&&view==='overview');");
 portalJS=portalJS.replace("(state.workspace?.name||'No clients assigned')+' · Google Analytics 4'", "(state.workspace?.name||'No clients assigned')+(view==='analytics'?' · Google Analytics 4':'')");
 portalJS=portalJS.replace("Private reporting · Google Analytics 4","Private client reporting");
+portalJS=portalJS.replace(" $('#notice').textContent=demo?", " $('#notice').hidden=false;\n $('#notice').textContent=demo?");
 portalJS=portalJS.replace("  if(view==='connections')", "  if(view==='social'){await renderSocial(seq);return;}\n  if(view==='connections')");
 portalJS=portalJS.replace("await show('overview');", "await show(new URLSearchParams(location.search).get('view')==='social'?'social':'overview');");
 portalJS=portalJS.replace("await renderConnections(seq);return;","await renderConnections(seq);if(!demo){await searchConnections(seq);if(seq===state.sequence)await adsConnections(seq);if(seq===state.sequence)await driveConnections(seq);}return;");

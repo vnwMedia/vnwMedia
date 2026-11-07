@@ -4,14 +4,19 @@ async function renderOverview(seq){
  const dateRange=range=>range?range.startDate+' to '+range.endDate:'';
  const count=value=>Number.isFinite(value)?fmt(value):'—';
  const decimal=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+ const precise=value=>Number.isFinite(value)?decimal.format(value):'—';
+ const percent=value=>Number.isFinite(value)?(value*100).toFixed(1)+'%':'—';
  const cards=[
   {key:'analytics',title:'Website analytics',source:'Google Analytics 4',icon:'▥',path:'analytics'+query,
    summary:data=>({period:'Last '+data.periodDays+' complete days, ending yesterday',
-    metrics:[['Sessions',count(data.totals.sessions)],['Active users',count(data.totals.activeUsers)],['Key events',count(data.totals.keyEvents)]]})},
+    traffic:data,metrics:[['Sessions',count(data.totals.sessions)],['Active users',count(data.totals.activeUsers)],['Engagement rate',percent(data.totals.engagementRate)],['Key events',count(data.totals.keyEvents)]]})},
   {key:'seo',title:'SEO performance',source:'Google Search Console',icon:'↗',path:'search'+query+'&summary=1',
-   summary:data=>({period:dateRange(data.dateRange),metrics:[['Search clicks',count(data.totals.clicks)],['Impressions',count(data.totals.impressions)],['Search CTR',Number.isFinite(data.totals.ctr)?(data.totals.ctr*100).toFixed(1)+'%':'—']]})},
+   summary:data=>({period:dateRange(data.dateRange),metrics:[['Search clicks',count(data.totals.clicks)],['Impressions',count(data.totals.impressions)],['Search CTR',percent(data.totals.ctr)],['Avg. position',data.totals.impressions>0?precise(data.totals.position):'—']]})},
   {key:'ppc',title:'Google Ads',source:'Google Ads',icon:'◎',path:'ads'+query+'&summary=1',
-   summary:data=>({period:dateRange(data.dateRange),metrics:[['Spend',new Intl.NumberFormat('en-US',{style:'currency',currency:data.currency||'USD'}).format(data.totals.cost)],['Clicks',count(data.totals.clicks)],['Conversions',decimal.format(data.totals.conversions)]]})},
+   summary:data=>{
+    const money=new Intl.NumberFormat('en-US',{style:'currency',currency:data.currency||'USD'});
+    return {period:dateRange(data.dateRange),metrics:[['Spend',money.format(data.totals.cost)],['Clicks',count(data.totals.clicks)],['Conversions',precise(data.totals.conversions)],['Impressions',count(data.totals.impressions)]]};
+   }},
   {key:'business',title:'Business Profile',source:'Google Business Profile',icon:'⌖',status:'Not connected',
    message:'Local visibility, calls, website clicks, and direction requests.'},
   {key:'social',title:'Social media',source:'Connected social channels',icon:'▷',path:'social',summary:data=>{
@@ -21,15 +26,31 @@ async function renderOverview(seq){
    if(instagram)metrics.push(['Instagram followers',count(instagram.followers)]);
    if(Array.isArray(data.tiktok?.videos)){
     const views=data.tiktok.videos.map(video=>video.views).filter(Number.isFinite);
-    metrics.push(['TikTok video views',views.length?fmt(views.reduce((sum,value)=>sum+value,0)):'—']);
+    const interactions=data.tiktok.videos.flatMap(video=>[video.likes,video.comments,video.shares]).filter(Number.isFinite);
+    metrics.push(['TikTok video views',views.length?fmt(views.reduce((sum,value)=>sum+value,0)):'—'],
+     ['TikTok interactions',interactions.length?fmt(interactions.reduce((sum,value)=>sum+value,0)):'—']);
    }
-   if(metrics.length)return {period:'Current followers and lifetime views for recently returned TikTok videos.',metrics};
+   if(metrics.length)return {period:'Current Meta followers and lifetime totals for recent TikTok videos.',metrics};
    if(data.meta||data.tiktok?.error)return {status:'Unavailable',message:'Social metrics could not be loaded. Open the report for details.'};
    return {status:'Not connected',message:'No live social metrics are available for this workspace yet.'};
   }}
  ];
- $('#notice').textContent='Private workspace · '+state.workspace.name+' · Channel overview';
- $('#report').innerHTML='<div class="overview-grid">'+cards.map(card=>`<article class="card overview-card" data-overview-card="${card.key}">${overviewCard(card,card.path?{status:'Loading',message:'Fetching report…'}:card)}</article>`).join('')+'</div>';
+ const statuses=new Map(cards.map(card=>[card.key,card.path?{status:'Loading',message:'Fetching report…'}:card]));
+ $('#notice').hidden=true;
+ $('#report').innerHTML=`<div class="overview-layout">
+  <header class="overview-brief"><div><span class="overview-kicker">PERFORMANCE BRIEF</span><h2>${esc(state.workspace.name)}</h2><p>Website traffic, search visibility, advertising, local presence, and social performance.</p></div>
+  <div class="overview-coverage" id="overview-coverage" role="status"></div></header>
+  <div id="overview-traffic" class="overview-traffic">${overviewTraffic({status:'Loading',message:'Fetching website traffic…'})}</div>
+  <div class="overview-section-title"><h2>Channel performance</h2><p>Each report shows its own date range and source.</p></div>
+  <div class="overview-grid">${cards.map(card=>`<article class="card overview-card" data-overview-card="${card.key}">${overviewCard(card,statuses.get(card.key))}</article>`).join('')}</div>
+ </div>`;
+ const coverage=()=>{
+  const results=[...statuses.values()];
+  const pending=results.filter(result=>result.status==='Loading').length;
+  const live=results.filter(result=>result.metrics?.some(([,value])=>value!=='—')).length;
+  $('#overview-coverage').innerHTML=`<strong>${live} / ${cards.length}</strong><span>channels with live data</span>${pending?`<small>${pending} loading</small>`:''}`;
+ };
+ coverage();
  await Promise.all(cards.filter(card=>card.path).map(async card=>{
   let result;
   try{
@@ -44,8 +65,32 @@ async function renderOverview(seq){
     message:notConnected?'This reporting source has no account assigned to this workspace.':error.message
    };
   }
-  if(seq===state.sequence)$('[data-overview-card="'+card.key+'"]').innerHTML=overviewCard(card,result);
+  if(seq!==state.sequence)return;
+  statuses.set(card.key,result);
+  $('[data-overview-card="'+card.key+'"]').innerHTML=overviewCard(card,result);
+  if(card.key==='analytics')$('#overview-traffic').innerHTML=overviewTraffic(result);
+  coverage();
  }));
+}
+
+function overviewTraffic(result){
+ const data=result.traffic;
+ if(!data)return `<article class="card overview-traffic-empty"><h2>Website traffic</h2><p>${esc(result.message)}</p><button type="button" class="pill pill-outline" data-overview-open="analytics">Open Website analytics <span aria-hidden="true">↗</span></button></article>`;
+ const channels=data.channels.filter(row=>Number.isFinite(row.value)&&row.value>0).sort((a,b)=>b.value-a.value);
+ const total=channels.reduce((sum,row)=>sum+row.value,0);
+ return `<article class="card overview-trend">
+ <div class="card-head"><div><h2>Website traffic</h2><p>Daily sessions · Last ${data.periodDays} complete days</p></div><span class="source-tag">GA4</span></div>
+ <div class="overview-traffic-value"><strong>${fmt(data.totals.sessions)}</strong><span>sessions</span><span class="metric-change">${delta(data.totals.sessions,data.previous.sessions)}</span></div>
+ ${trendChart(data.daily)}
+ </article>
+ <article class="card overview-acquisition">
+ <div class="card-head"><div><h2>Where traffic comes from</h2><p>Top five channels by share of reported sessions</p></div><span class="source-tag">GA4</span></div>
+ ${channels.length?`<ul>${channels.slice(0,5).map(row=>{
+  const share=row.value/total*100;
+  return `<li><div><strong>${esc(row.dimensions[0])}</strong><span>${fmt(row.value)} <small>(${share.toFixed(1)}%)</small></span></div><span class="bar-track" aria-hidden="true"><i style="width:${share}%"></i></span></li>`;
+ }).join('')}</ul>`:'<p>No acquisition data was reported for this period.</p>'}
+ <button type="button" class="pill pill-outline" data-overview-open="analytics">View acquisition report <span aria-hidden="true">↗</span></button>
+ </article>`;
 }
 
 function overviewCard(card,result){

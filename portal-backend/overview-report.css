@@ -1,6 +1,143 @@
+.overview-layout {
+  display: grid;
+  gap: 18px;
+}
+
+.overview-brief {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 22px 24px;
+  border: 1px solid #294552;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #141a20, #123746);
+  color: #fff;
+}
+
+.overview-kicker {
+  color: #86d9f7;
+  font-size: 10px;
+  letter-spacing: .14em;
+}
+
+.overview-brief h2 {
+  margin: 3px 0;
+  font: 400 clamp(23px, 3vw, 34px)/1.2 Fraunces, serif;
+}
+
+.overview-brief p {
+  margin: 0;
+  color: #c7dce4;
+  font-size: 12px;
+}
+
+.overview-coverage {
+  display: grid;
+  min-width: 140px;
+  padding: 9px 13px;
+  border: 1px solid #ffffff40;
+  border-radius: 9px;
+  background: #ffffff0c;
+}
+
+.overview-coverage strong {
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.overview-coverage span,
+.overview-coverage small {
+  color: #c7dce4;
+}
+
+.overview-traffic {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.overview-traffic-empty {
+  grid-column: 1 / -1;
+}
+
+.overview-traffic h2,
+.overview-section-title h2 {
+  margin: 0;
+  font: 400 21px/1.25 Fraunces, serif;
+}
+
+.overview-traffic-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 10px;
+}
+
+.overview-traffic-value > strong {
+  font-size: 27px;
+  line-height: 1.2;
+}
+
+.overview-traffic-value .metric-change {
+  margin-left: 4px;
+  font-size: 11px;
+}
+
+.overview-trend .chart {
+  height: auto;
+  max-height: 172px;
+  margin-top: 6px;
+}
+
+.overview-trend summary {
+  color: #00698c;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.overview-acquisition ul {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 16px;
+}
+
+.overview-acquisition li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.overview-acquisition li small {
+  color: var(--muted);
+}
+
+.overview-acquisition .bar-track {
+  height: 5px;
+}
+
+.overview-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: -9px;
+}
+
+.overview-section-title p {
+  margin: 0;
+  font-size: 11px;
+}
+
 .overview-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
   gap: 14px;
 }
 
@@ -21,7 +158,7 @@
 }
 
 .overview-card h2 {
-  font: 400 22px/1.2 Fraunces, serif;
+  font: 400 21px/1.2 Fraunces, serif;
 }
 
 .overview-card-body > p {
@@ -31,19 +168,25 @@
 
 .overview-card-body dl {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 8px 0 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 9px 0 0;
+}
+
+.overview-card-body dl > div {
+  padding: 7px 9px;
+  background: #f3f7f9;
+  border-radius: 7px;
 }
 
 .overview-card-body dt {
   font-size: 10px;
-  color: var(--muted);
+  color: #536b79;
 }
 
 .overview-card-body dd {
   margin: 2px 0 0;
-  font-size: clamp(16px, 2vw, 24px);
+  font-size: clamp(15px, 1.6vw, 21px);
   line-height: 1.2;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -51,4 +194,10 @@
 
 .overview-card .pill {
   margin-top: auto;
+}
+
+@media (max-width: 950px) {
+  .overview-traffic {
+    grid-template-columns: 1fr;
+  }
 }
