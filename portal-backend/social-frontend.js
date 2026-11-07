@@ -69,15 +69,61 @@ function renderTiktokCard(report,canConnect,url){
   storage:'The portal could not save the TikTok connection.'};
  const error=Object.hasOwn(outcomes,callback)?outcomes[callback]:report?.error==='reconnect'?'TikTok authorization expired. Reconnect @vnwmedia.':report?.error?'TikTok metrics are temporarily unavailable.':'';
  const count=n=>Number.isFinite(n)?fmt(n):'—';
- const rows=live?report.videos.map(video=>{
-  const title=esc(video.title),date=new Date(video.publishedAt*1000);
-  return `<tr><td>${video.url?`<a href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${Number.isFinite(video.publishedAt)?date.toISOString().slice(0,10):'—'}</td><td class="number">${count(video.views)}</td><td class="number">${count(video.likes)}</td><td class="number">${count(video.comments)}</td><td class="number">${count(video.shares)}</td></tr>`;
- }).join(''):'';
- return `<article class="card${live?' social-meta-card':''}">${cardHead('TikTok','Public video views, likes, comments and shares.',live?'LIVE DATA':'AUTHORIZATION PENDING')}
+ const videos=live?report.videos.map(video=>({...video,date:tiktokVideoDate(video.publishedAt)})):[];
+ const rows=videos.map(video=>{
+  const title=esc(video.title);
+  return `<tr><td>${video.url?`<a href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${video.date||'—'}</td><td class="number">${count(video.views)}</td><td class="number">${count(video.likes)}</td><td class="number">${count(video.comments)}</td><td class="number">${count(video.shares)}</td></tr>`;
+ }).join('');
+ return `<article class="card${live?' social-meta-card tiktok-report-card':''}">${cardHead('TikTok','Public video views, likes, comments and shares.',live?'LIVE DATA':'AUTHORIZATION PENDING')}
   <p id="tiktok-status" role="status">${esc(error|| (live?`@vnwmedia · Updated ${new Date(report.fetchedAt).toLocaleString()}`:'Authorize @vnwmedia to load video reporting.'))}</p>
   ${canConnect?`<button id="tiktok-connect" class="pill ${live?'pill-outline':'pill-blue'}" type="button">${live?'Reconnect TikTok':'Authorize TikTok'}</button>`:''}
-  ${live?`<p>Totals for up to 20 recent public videos, independent of the Meta date filter.</p><div class="table-wrap"><table><thead><tr><th>Video</th><th>Published</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th></tr></thead><tbody>${rows||'<tr><td colspan="6">TikTok returned no public videos.</td></tr>'}</tbody></table></div>`:''}
+  ${live?`<p>Lifetime totals for the latest ${videos.length} public videos returned by TikTok (up to 20). The Meta date filter applies to Facebook and Instagram.</p>${renderTiktokCharts(videos)}<details><summary>View all reported videos</summary><div class="table-wrap"><table><thead><tr><th>Video</th><th>Published</th><th class="number">Views</th><th class="number">Likes</th><th class="number">Comments</th><th class="number">Shares</th></tr></thead><tbody>${rows||'<tr><td colspan="6">TikTok returned no public videos.</td></tr>'}</tbody></table></div></details>`:''}
   <p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open TikTok channel ↗</a></p></article>`;
+}
+
+function tiktokVideoDate(timestamp){
+ const date=new Date(timestamp*1000);
+ return Number.isFinite(timestamp)&&Number.isFinite(date.getTime())?date.toISOString().slice(0,10):'';
+}
+
+function renderTiktokCharts(videos){
+ if(!videos.length)return '<p>TikTok returned no public videos.</p>';
+ const totals=[['Views','views'],['Likes','likes'],['Comments','comments'],['Shares','shares']].map(([label,key])=>{
+  const counts=videos.map(video=>video[key]).filter(Number.isFinite);
+  return [label,counts.length?counts.reduce((sum,value)=>sum+value,0):null];
+ });
+ const breakdown=totals.slice(1).filter(([,value])=>value!==null);
+ const dated=videos.filter(video=>video.date&&Number.isFinite(video.views)).sort((a,b)=>a.date.localeCompare(b.date));
+ const ranking=renderSocialRanking('Top videos by views',videos,video=>video.views,'views',
+  'The five most viewed videos in this report.', 'Video');
+ return `<dl class="tiktok-totals">${totals.map(([label,value])=>`<div><dt>${label}</dt><dd>${value===null?'—':fmt(value)}</dd></div>`).join('')}</dl>
+ <div class="tiktok-charts">
+  <section><h3>Views by video</h3><p>Each point shows a video's lifetime views, ordered by publish date.</p>
+  ${dated.length?renderTiktokViewsLine(dated):'<p>TikTok returned no dated view counts.</p>'}</section>
+  <section><h3>Engagement breakdown</h3><p>Share of reported likes, comments and shares.</p>
+  ${renderSocialDonut(breakdown,'TikTok returned no likes, comments or shares for these videos.')}</section>
+  ${ranking}
+ </div>`;
+}
+
+function renderTiktokViewsLine(videos){
+ const left=44,right=442,top=14,bottom=124;
+ const maximum=Math.max(1,...videos.map(video=>video.views));
+ const points=videos.map((video,index)=>({
+  x:videos.length===1?(left+right)/2:left+index*(right-left)/(videos.length-1),
+  y:bottom-video.views/maximum*(bottom-top),video
+ }));
+ const line=points.map(({x,y})=>`${x},${y}`).join(' ');
+ return `<svg class="chart" viewBox="0 0 454 152" role="img" aria-label="Lifetime views per video in publish order. Exact counts are in the video table.">
+  ${[0,.5,1].map(fraction=>{
+   const y=bottom-fraction*(bottom-top);
+   return `<line class="chart-grid" x1="${left}" x2="${right}" y1="${y}" y2="${y}"/><text x="0" y="${y+3}">${fmt(maximum*fraction)}</text>`;
+  }).join('')}
+  <polyline class="chart-line" points="${line}"/>
+  ${points.map(({x,y,video})=>`<circle cx="${x}" cy="${y}" r="3" fill="var(--blue)"><title>${video.date} · ${fmt(video.views)} views · ${esc(video.title?.slice(0,90)||'TikTok video')}</title></circle>`).join('')}
+  <text x="${left}" y="146">${videos[0].date}</text>
+  ${videos.length>1?`<text text-anchor="end" x="${right}" y="146">${videos.at(-1).date}</text>`:''}
+ </svg>`;
 }
 
 function socialMonthRanges({earliest,latest}){
@@ -185,25 +231,29 @@ function renderInstagramCharts(report){
   const name=formats[post.type]||'Other';
   totals.set(name,(totals.get(name)||0)+value);
  }
- const total=[...totals.values()].reduce((sum,value)=>sum+value,0);
+ const chart=renderSocialDonut([...totals],'No likes or comments were reported for these posts.');
+ return `<section><h3>Instagram engagement by format</h3><p>Share of reported likes and comments on the latest ${report.posts.length} posts.</p>${chart}</section>`+
+ renderSocialRanking('Most engaged Instagram posts',report.posts,interactions,'likes and comments');
+}
+
+function renderSocialDonut(totals,emptyMessage){
+ const total=totals.map(([,value])=>value).reduce((sum,value)=>sum+value,0);
  let offset=0;
- const segments=[...totals].map(([name,value],i)=>{
+ const segments=totals.map(([name,value],i)=>{
   const percent=total?value/total*100:0,start=offset;
   offset+=percent;
   return {name,value,percent,start,end:offset,color:colors[i%colors.length]};
  });
  const gradient=segments.map(item=>`${item.color} ${item.start}% ${item.end}%`).join(',');
- const donutChart=total?`<div class="donut-wrap"><div class="donut" aria-hidden="true" style="border-radius:50%;background:radial-gradient(circle,#fff 54%,transparent 55%),conic-gradient(${gradient})"></div><div class="legend">${segments.map(item=>`<div class="legend-row"><span class="legend-name"><i class="legend-dot" style="background:${item.color}"></i>${esc(item.name)}</span><strong>${fmt(item.value)} (${item.percent.toFixed(1)}%)</strong></div>`).join('')}</div></div>`:'<p>No likes or comments were reported for these posts.</p>';
- return `<section><h3>Instagram engagement by format</h3><p>Share of reported likes and comments on the latest ${report.posts.length} posts.</p>${donutChart}</section>`+
- renderSocialRanking('Most engaged Instagram posts',report.posts,interactions,'likes and comments');
+ return total?`<div class="donut-wrap"><div class="donut" aria-hidden="true" style="border-radius:50%;background:radial-gradient(circle,#fff 54%,transparent 55%),conic-gradient(${gradient})"></div><div class="legend">${segments.map(item=>`<div class="legend-row"><span class="legend-name"><i class="legend-dot" style="background:${item.color}"></i>${esc(item.name)}</span><strong>${fmt(item.value)} (${item.percent.toFixed(1)}%)</strong></div>`).join('')}</div></div>` :`<p>${emptyMessage}</p>`;
 }
 
-function renderSocialRanking(title,posts,metric,unit){
+function renderSocialRanking(title,posts,metric,unit,description=`Top posts from the latest ${posts.length} returned by Meta. Counts are post totals.`,column='Post'){
  const ranked=posts.map(post=>({post,value:metric(post)})).filter(item=>Number.isFinite(item.value)&&item.value>0)
   .sort((a,b)=>b.value-a.value).slice(0,5);
  const rows=ranked.map(({post,value})=>{
-  const label=post.title?.trim().slice(0,75)||post.type||'Post';
+  const label=post.title?.trim().slice(0,75)||post.type||column;
   return `<tr><td>${esc(label)}<br><small>${esc(post.date?.slice(0,10)||'')}</small><span class="bar-track" aria-hidden="true"><i style="width:${value/ranked[0].value*100}%"></i></span></td><td class="number">${fmt(value)}</td></tr>`;
  });
- return `<section><h3>${title}</h3><p>Top posts from the latest ${posts.length} returned by Meta. Counts are post totals.</p>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Post</th><th class="number">${unit}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p>No ${unit} were reported for these posts.</p>`}</section>`;
+ return `<section><h3>${title}</h3><p>${description}</p>${rows.length?`<div class="table-wrap"><table><thead><tr><th>${column}</th><th class="number">${unit}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p>No ${unit} were reported in this report.</p>`}</section>`;
 }

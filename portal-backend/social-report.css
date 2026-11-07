@@ -55,3 +55,62 @@
   margin-top: 10px;
   padding-top: 8px;
 }
+
+.connection-grid .tiktok-report-card {
+  grid-column: 1 / -1;
+}
+
+.tiktok-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.tiktok-totals div {
+  background: #f1f6f8;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.tiktok-totals dt {
+  color: #536b79;
+  font-size: 11px;
+}
+
+.tiktok-totals dd {
+  margin: 0;
+  font-size: clamp(16px, 2vw, 23px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tiktok-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.tiktok-charts section {
+  min-width: 0;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.tiktok-charts .donut {
+  width: 100px;
+  height: 100px;
+}
+
+.tiktok-charts .bar-track {
+  height: 7px;
+}
+
+@media (max-width: 420px) {
+  .tiktok-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
