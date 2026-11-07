@@ -122,3 +122,11 @@ Validation: 37 automated checks passed, including calendar month boundaries, cal
 customer/date constraints, Drive tenant/admin controls, workbook position parsing and
 invoice exclusions. Actual November Harlem workbook parsed as 50 keywords, 34 recorded
 positions. Private client workbooks and credentials are excluded from the release and Git.
+
+Live verification: November 6 deployment completed and /api/config remained configured.
+Hostinger confirmed the daily cron job was created. Harlem October 1–31 Google Ads report
+returned $3,817.75 spend, 122 call records, 38 calls lasting at least 60 seconds, and
+6,356 total call seconds directly from customer 3636253565. These match the provided
+workbook's spend and call count, while campaign names in the workbook differ from the
+actual HELP_Ads_May_25 and HELP_Website_Traffic names shown by the API. The workbook
+was inspected only as a reference and is not a PPC data source for the portal.
