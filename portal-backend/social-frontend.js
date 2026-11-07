@@ -28,6 +28,47 @@ function renderMetaPosts(platform,report,fetchedAt){
   const link=/^https:\/\/(?:www\.|m\.)?(?:facebook\.com|instagram\.com)\//i.test(post.url||'')?`<a href="${esc(post.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title;
   return `<tr><td>${esc(post.date?.slice(0,10)||'—')}</td><td>${link}</td>${facebook?`<td>${count(post.shares)}</td>`:`<td>${count(post.reactions)}</td><td>${count(post.comments)}</td>`}</tr>`;
  });
- const views=report.views?.map(day=>`${esc(day.end?.slice(0,10)||'—')} · ${count(day.total)} views`).join('<br>');
- return `<p>${count(report.followers)} followers · Updated ${esc(new Date(fetchedAt).toLocaleString())}</p>${views?`<p><strong>Daily Page views by period end</strong><br>${views}</p>`:''}<p>Latest posts with totals reported by Meta.</p><div class="table-wrap"><table><thead><tr>${columns.map(column=>`<th>${column}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${columns.length}">No posts returned by Meta.</td></tr>`}</tbody></table></div>`;
+ const charts=facebook?renderFacebookCharts(report):renderInstagramCharts(report);
+ return `<p>${count(report.followers)} followers · Updated ${esc(new Date(fetchedAt).toLocaleString())}</p>${charts}<details><summary>View recent posts</summary><div class="table-wrap"><table><thead><tr>${columns.map(column=>`<th>${column}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${columns.length}">No posts returned by Meta.</td></tr>`}</tbody></table></div></details>`;
+}
+
+function renderFacebookCharts(report){
+ const points=(report.views||[]).filter(day=>typeof day.end==='string'&&Number.isFinite(day.total))
+  .sort((a,b)=>a.end.localeCompare(b.end)).map(day=>({dimensions:[day.end.slice(0,10)],value:day.total}));
+ const total=points.reduce((sum,point)=>sum+point.value,0);
+ return `<section style="margin-top:20px"><h3>Daily Facebook views</h3><p>${points.length?`${fmt(total)} views across ${points.length} reported days. Dates show the end of each Meta reporting period.`:'Meta returned no daily views for the last 28 days.'}</p>${points.length?trendChart(points):''}</section>`+
+ renderSocialRanking('Most shared Facebook posts',report.posts,post=>post.shares,'shares');
+}
+
+function renderInstagramCharts(report){
+ const interactions=post=>post.reactions==null||post.comments==null?null:post.reactions+post.comments;
+ const formats={IMAGE:'Photos',VIDEO:'Videos',CAROUSEL_ALBUM:'Carousels'};
+ const totals=new Map();
+ for(const post of report.posts){
+  const value=interactions(post);
+  if(value==null)continue;
+  const name=formats[post.type]||'Other';
+  totals.set(name,(totals.get(name)||0)+value);
+ }
+ const total=[...totals.values()].reduce((sum,value)=>sum+value,0);
+ let offset=0;
+ const segments=[...totals].map(([name,value],i)=>{
+  const percent=total?value/total*100:0,start=offset;
+  offset+=percent;
+  return {name,value,percent,start,end:offset,color:colors[i%colors.length]};
+ });
+ const gradient=segments.map(item=>`${item.color} ${item.start}% ${item.end}%`).join(',');
+ const donutChart=total?`<div class="donut-wrap"><div class="donut" aria-hidden="true" style="border-radius:50%;background:radial-gradient(circle,#fff 54%,transparent 55%),conic-gradient(${gradient})"></div><div class="legend">${segments.map(item=>`<div class="legend-row"><span class="legend-name"><i class="legend-dot" style="background:${item.color}"></i>${esc(item.name)}</span><strong>${fmt(item.value)} (${item.percent.toFixed(1)}%)</strong></div>`).join('')}</div></div>`:'<p>No likes or comments were reported for these posts.</p>';
+ return `<section style="margin-top:20px"><h3>Instagram engagement by format</h3><p>Share of reported likes and comments on the latest ${report.posts.length} posts.</p>${donutChart}</section>`+
+ renderSocialRanking('Most engaged Instagram posts',report.posts,interactions,'likes and comments');
+}
+
+function renderSocialRanking(title,posts,metric,unit){
+ const ranked=posts.map(post=>({post,value:metric(post)})).filter(item=>Number.isFinite(item.value)&&item.value>0)
+  .sort((a,b)=>b.value-a.value).slice(0,5);
+ const rows=ranked.map(({post,value})=>{
+  const label=post.title?.trim().slice(0,75)||post.type||'Post';
+  return `<tr><td>${esc(label)}<br><small>${esc(post.date?.slice(0,10)||'')}</small><span class="bar-track" aria-hidden="true"><i style="width:${value/ranked[0].value*100}%"></i></span></td><td class="number">${fmt(value)}</td></tr>`;
+ });
+ return `<section style="margin-top:20px"><h3>${title}</h3><p>Top posts from the latest ${posts.length} returned by Meta. Counts are post totals.</p>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Post</th><th class="number">${unit}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p>No ${unit} were reported for these posts.</p>`}</section>`;
 }

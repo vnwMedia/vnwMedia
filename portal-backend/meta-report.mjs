@@ -20,7 +20,10 @@ export async function getMetaReport(env){
    read(`${pageId}/published_posts`,{fields:'created_time,permalink_url,message,shares',limit:20})
   ]);
   if(page.id!==pageId||!Array.isArray(posts.data))fail(502,'meta_report_unavailable');
-  const insights=await read(`${pageId}/insights`,{metric:'page_media_view',period:'day'}).catch(()=>null);
+  const until=Math.floor(Date.now()/1000);
+  const insights=await read(`${pageId}/insights`,{
+   metric:'page_media_view',period:'day',since:until-28*86400,until
+  }).catch(()=>null);
   const views=insights?.data?.find(metric=>metric.name==='page_media_view')?.values||[];
   return {followers:page.followers_count??null,views:views.map(day=>({end:day.end_time,total:day.value})),posts:posts.data.map(post=>({
    date:post.created_time,title:post.message,url:post.permalink_url,shares:post.shares?.count??null
