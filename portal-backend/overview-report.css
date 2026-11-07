@@ -1,0 +1,54 @@
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+}
+
+.overview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 12px;
+}
+
+.overview-card .card-head,
+.overview-card-body {
+  width: 100%;
+}
+
+.overview-card .connection-icon {
+  margin-bottom: 8px;
+}
+
+.overview-card h2 {
+  font: 400 22px/1.2 Fraunces, serif;
+}
+
+.overview-card-body > p {
+  margin: 0;
+  font-size: 11px;
+}
+
+.overview-card-body dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0 0;
+}
+
+.overview-card-body dt {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.overview-card-body dd {
+  margin: 2px 0 0;
+  font-size: clamp(16px, 2vw, 24px);
+  line-height: 1.2;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.overview-card .pill {
+  margin-top: auto;
+}

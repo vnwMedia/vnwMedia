@@ -52,14 +52,16 @@ export async function getAdsCalls(read,customerId,dateRange){
  const rows=await read(customerId,`SELECT call_view.resource_name, call_view.start_call_date_time, call_view.end_call_date_time, call_view.call_duration_seconds, call_view.call_status, call_view.caller_country_code, call_view.caller_area_code, call_view.type, call_view.call_tracking_display_location FROM call_view WHERE call_view.start_call_date_time >= '${dateRange.startDate} 00:00:00' AND call_view.start_call_date_time < '${next.toISOString().slice(0,10)} 00:00:00' ORDER BY call_view.start_call_date_time DESC`);
  return rows.filter(r=>r.callView).map(({callView:c})=>({id:c.resourceName,start:c.startCallDateTime,end:c.endCallDateTime,durationSeconds:Number(c.callDurationSeconds||0),status:c.callStatus,countryCode:c.callerCountryCode||null,areaCode:c.callerAreaCode||null,type:c.type,displayLocation:c.callTrackingDisplayLocation}));
 }
-export async function getAdsReport(env,row,days,month=null){
+export async function getAdsReport(env,row,days,month=null,summary=false){
  const read=await adsReader(env,row),customer=await adsCustomer(read,row.customer_id),dateRange=month?adsMonthDates(month,customer.timeZone):adsDates(days,customer.timeZone),where=`segments.date BETWEEN '${dateRange.startDate}' AND '${dateRange.endDate}'`;
+ const dailyRows=()=>read(row.customer_id,`SELECT segments.date, ${fields} FROM customer WHERE ${where} ORDER BY segments.date`);
  const [campaigns,daily]=dateRange.endDate<dateRange.startDate?[[],[]]:await Promise.all([
-  read(row.customer_id,`SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, ${fields} FROM campaign WHERE ${where} ORDER BY metrics.cost_micros DESC`),
-  read(row.customer_id,`SELECT segments.date, ${fields} FROM customer WHERE ${where} ORDER BY segments.date`)
+  summary?[]:read(row.customer_id,`SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, ${fields} FROM campaign WHERE ${where} ORDER BY metrics.cost_micros DESC`),
+  dailyRows()
  ]);
+ const sum=daily.reduce((a,r)=>{for(const k of ['impressions','clicks','costMicros','conversions','conversionsValue'])a[k]=(a[k]||0)+Number(r.metrics?.[k]||0);return a;},{});
+ if(summary)return {dateRange,currency:customer.currencyCode,totals:metrics(sum)};
  let calls=[],callsError=null;
  try{calls=await getAdsCalls(read,row.customer_id,dateRange);}catch(error){callsError=error.code||'ads_unavailable';}
- const sum=daily.reduce((a,r)=>{for(const k of ['impressions','clicks','costMicros','conversions','conversionsValue'])a[k]=(a[k]||0)+Number(r.metrics?.[k]||0);return a;},{});
  return {source:'google-ads',calls,callsError,month,callNote:'Google Ads call reporting only. Full caller phone numbers and campaign attribution are not exposed by the call_view API. Country/area codes appear when Google makes them available. Times use the account time zone. Calls are distinct from conversion totals.',customerId:row.customer_id,accountName:customer.descriptiveName,currency:customer.currencyCode,timeZone:customer.timeZone,dateRange,fetchedAt:new Date().toISOString(),totals:metrics(sum),campaigns:campaigns.map(r=>({id:r.campaign.id,name:r.campaign.name,status:r.campaign.status,type:r.campaign.advertisingChannelType,...metrics(r.metrics)})),daily:daily.map(r=>({date:r.segments.date,...metrics(r.metrics)})),note:'Selected reporting period in the Google Ads account time zone; the current month ends yesterday. All campaigns with reported activity are included. Conversions can be fractional and can change as attribution completes. Conversion value reflects Google Ads configuration; it is not independently verified revenue.'};
 }

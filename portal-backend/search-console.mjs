@@ -21,11 +21,13 @@ export function searchDates(days,date=new Date()){
  const end=new Date(pacific+'T00:00:00Z');end.setUTCDate(end.getUTCDate()-3);const start=new Date(end);start.setUTCDate(start.getUTCDate()-days+1);
  return {startDate:start.toISOString().slice(0,10),endDate:end.toISOString().slice(0,10)};
 }
-export async function getSearchReport(env,row,days){
+export async function getSearchReport(env,row,days,summary=false){
  const request=await searchRequest(env,row),dateRange=searchDates(days),url='https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(row.site_url)+'/searchAnalytics/query';
  const query=dimensions=>request(url,{...dateRange,type:'web',dataState:'final',dimensions,rowLimit:dimensions.length?1000:1});
- const [total,daily,queries,pages]=await Promise.all([query([]),query(['date']),query(['query']),query(['page'])]);
- return {source:'search-console',siteUrl:row.site_url,dateRange,fetchedAt:new Date().toISOString(),totals:total.rows?.[0]||{clicks:0,impressions:0,ctr:0,position:0},daily:daily.rows||[],queries:queries.rows||[],pages:pages.rows||[],note:'Final Web Search data, ending three days ago in Pacific time. Query/page tables contain up to 1,000 rows; Google may omit anonymized queries. Average position is Search Console average, not a fixed-location keyword rank.'};
+ const [total,daily,queries,pages]=await Promise.all(summary?[query([])]:[query([]),query(['date']),query(['query']),query(['page'])]);
+ const totals=total.rows?.[0]||{clicks:0,impressions:0,ctr:0,position:0};
+ if(summary)return {dateRange,totals};
+ return {source:'search-console',siteUrl:row.site_url,dateRange,fetchedAt:new Date().toISOString(),totals,daily:daily.rows||[],queries:queries.rows||[],pages:pages.rows||[],note:'Final Web Search data, ending three days ago in Pacific time. Query/page tables contain up to 1,000 rows; Google may omit anonymized queries. Average position is Search Console average, not a fixed-location keyword rank.'};
 }
 
 export function searchMonths(date=new Date()){

@@ -255,10 +255,10 @@ async function route(req,env) {
   }
   if(action==='search'&&req.method==='GET') {
    await limit(env,'search:'+user.id+':'+id,12);
-   if([...url.searchParams.keys()].some(k=>k!=='days'))fail(400,'unsupported_parameter');
+   if([...url.searchParams.keys()].some(k=>!['days','summary'].includes(k)))fail(400,'unsupported_parameter');
    const days=Number(url.searchParams.get('days')||30);if(![30,90].includes(days))fail(400,'invalid_date_range');
    const row=await env.DB.prepare('SELECT * FROM search_connections WHERE workspace_id=?').bind(id).first();
-   if(!row?.site_url)fail(409,'search_not_connected');return json(await getSearchReport(env,row,days));
+   if(!row?.site_url)fail(409,'search_not_connected');return json(await getSearchReport(env,row,days,url.searchParams.get('summary')==='1'));
   }
   if(action==='ads-connection'&&req.method==='GET') {
    const row=await env.DB.prepare('SELECT customer_id,status,google_email FROM ads_connections WHERE workspace_id=?').bind(id).first();
@@ -266,10 +266,10 @@ async function route(req,env) {
   }
   if(action==='ads'&&req.method==='GET') {
    await limit(env,'ads:'+user.id+':'+id,12);
-   if([...url.searchParams.keys()].some(k=>!['days','month'].includes(k)))fail(400,'unsupported_parameter');
+   if([...url.searchParams.keys()].some(k=>!['days','month','summary'].includes(k)))fail(400,'unsupported_parameter');
    const days=Number(url.searchParams.get('days')||30);if(![30,90].includes(days))fail(400,'invalid_date_range');
    const row=await env.DB.prepare('SELECT * FROM ads_connections WHERE workspace_id=?').bind(id).first();
-   if(!row?.customer_id)fail(409,'ads_not_connected');return json(await getAdsReport(env,row,days,url.searchParams.get('month')));
+   if(!row?.customer_id)fail(409,'ads_not_connected');return json(await getAdsReport(env,row,days,url.searchParams.get('month'),url.searchParams.get('summary')==='1'));
   }
   admin(user);await limit(env,'admin:'+user.id,30);
   if(action==='drive-connection'&&req.method==='GET') {
