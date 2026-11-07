@@ -1,5 +1,5 @@
 import {decrypt,fail,now} from './security.mjs';
-import {tokenRequest,googleFetch} from './google.mjs';
+import {tokenRequest,googleFetch,precedingDateRange} from './google.mjs';
 export const SEARCH_SCOPE='https://www.googleapis.com/auth/webmasters.readonly';
 export async function searchRequest(env,row){
  if(row.status!=='connected')fail(409,'google_reauthorization_required');
@@ -23,11 +23,12 @@ export function searchDates(days,date=new Date()){
 }
 export async function getSearchReport(env,row,days,summary=false){
  const request=await searchRequest(env,row),dateRange=searchDates(days),url='https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(row.site_url)+'/searchAnalytics/query';
- const query=dimensions=>request(url,{...dateRange,type:'web',dataState:'final',dimensions,rowLimit:dimensions.length?1000:1});
- const [total,daily,queries,pages]=await Promise.all([query([]),query(['date']),...(summary?[]:[query(['query']),query(['page'])])]);
+ const query=(dimensions,range=dateRange)=>request(url,{...range,type:'web',dataState:'final',dimensions,rowLimit:dimensions.length?1000:1});
+ const reports=summary?[query([],precedingDateRange(dateRange)).catch(()=>null)]:[query(['query']),query(['page'])];
+ const [total,daily,extra,pages]=await Promise.all([query([]),query(['date']),...reports]);
  const totals=total.rows?.[0]||{clicks:0,impressions:0,ctr:0,position:0};
- if(summary)return {dateRange,totals,daily:daily.rows||[]};
- return {source:'search-console',siteUrl:row.site_url,dateRange,fetchedAt:new Date().toISOString(),totals,daily:daily.rows||[],queries:queries.rows||[],pages:pages.rows||[],note:'Final Web Search data, ending three days ago in Pacific time. Query/page tables contain up to 1,000 rows; Google may omit anonymized queries. Average position is Search Console average, not a fixed-location keyword rank.'};
+ if(summary)return {dateRange,totals,daily:daily.rows||[],previousClicks:extra?(extra.rows?.[0]?.clicks??0):null};
+ return {source:'search-console',siteUrl:row.site_url,dateRange,fetchedAt:new Date().toISOString(),totals,daily:daily.rows||[],queries:extra.rows||[],pages:pages.rows||[],note:'Final Web Search data, ending three days ago in Pacific time. Query/page tables contain up to 1,000 rows; Google may omit anonymized queries. Average position is Search Console average, not a fixed-location keyword rank.'};
 }
 
 export function searchMonths(date=new Date()){

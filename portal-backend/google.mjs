@@ -5,6 +5,11 @@ export async function googleFetch(url,options) {
  // Fixed Google endpoints are constructed by this module, never supplied by the browser.
  return fetch(url,{...options,signal:AbortSignal.timeout(15000)});
 }
+export function precedingDateRange({startDate,endDate}) {
+ const start=Date.parse(startDate),end=Date.parse(endDate),day=86400000;
+ return {startDate:new Date(start-(end-start+day)).toISOString().slice(0,10),
+  endDate:new Date(start-day).toISOString().slice(0,10)};
+}
 export async function tokenRequest(env,params) {
  const response=await googleFetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({...params,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET})});
  if(!response.ok) { if(response.status===400) fail(409,'google_reauthorization_required');fail(502,'google_unavailable'); }

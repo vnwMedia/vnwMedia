@@ -13,12 +13,14 @@ async function renderOverview(seq){
      overviewChange(data.totals.sessions,data.previous.sessions)),
     traffic:data,metrics:[['Sessions',count(data.totals.sessions)],['Active users',count(data.totals.activeUsers)],['Engagement rate',percent(data.totals.engagementRate)],['Key events',count(data.totals.keyEvents)]]})},
   {key:'seo',title:'SEO performance',source:'Google Search Console',icon:'↗',path:'search'+query+'&summary=1',
-   summary:data=>({period:dateRange(data.dateRange),visual:overviewTrend('Daily search clicks',data.daily.map(row=>[row.keys[0],row.clicks])),
+   summary:data=>({period:dateRange(data.dateRange),visual:overviewTrend('Daily search clicks',data.daily.map(row=>[row.keys[0],row.clicks]),
+    overviewChange(data.totals.clicks,data.previousClicks)||'<span>Prior-period comparison unavailable</span>'),
     metrics:[['Search clicks',count(data.totals.clicks)],['Impressions',count(data.totals.impressions)],['Search CTR',percent(data.totals.ctr)],['Avg. position',data.totals.impressions>0?precise(data.totals.position):'—']]})},
   {key:'ppc',title:'Google Ads',source:'Google Ads',icon:'◎',path:'ads'+query+'&summary=1',
    summary:data=>{
     const money=new Intl.NumberFormat('en-US',{style:'currency',currency:data.currency||'USD'});
-    return {period:dateRange(data.dateRange),visual:overviewTrend('Daily ad clicks',data.daily.map(row=>[row.date,row.clicks])),
+    return {period:dateRange(data.dateRange),visual:overviewTrend('Daily ad clicks',data.daily.map(row=>[row.date,row.clicks]),
+     overviewChange(data.totals.clicks,data.previousClicks)||'<span>Prior-period comparison unavailable</span>'),
      metrics:[['Spend',money.format(data.totals.cost)],['Clicks',count(data.totals.clicks)],['Conversions',precise(data.totals.conversions)],['Impressions',count(data.totals.impressions)]]};
    }},
   {key:'business',title:'Business Profile',source:'Google Business Profile',icon:'⌖',status:'Not connected',
@@ -111,7 +113,7 @@ function overviewTrend(label,rows,change=''){
   const iso=date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
   return {day:Date.parse(iso)/86400000,value};
  }).filter(point=>Number.isFinite(point.day)&&Number.isFinite(point.value)).sort((a,b)=>a.day-b.day);
- if(points.length<2)return {label,detail:'Too few reported days for a trend'};
+ if(points.length<2)return {label,change,detail:'Too few reported days for a trend'};
  const first=points[0].day,span=Math.max(1,points.at(-1).day-first);
  const max=Math.max(1,...points.map(point=>point.value));
  const coords=points.map(({day,value})=>({day,x:3+(day-first)*194/span,y:29-value*26/max}));

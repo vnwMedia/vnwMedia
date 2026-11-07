@@ -1,5 +1,5 @@
 import {decrypt,fail} from './security.mjs';
-import {tokenRequest,googleFetch} from './google.mjs';
+import {tokenRequest,googleFetch,precedingDateRange} from './google.mjs';
 export const ADS_SCOPE='https://www.googleapis.com/auth/adwords';
 export const ADS_VERSION='v26';
 export async function adsReader(env,row){
@@ -54,14 +54,21 @@ export async function getAdsCalls(read,customerId,dateRange){
 }
 export async function getAdsReport(env,row,days,month=null,summary=false){
  const read=await adsReader(env,row),customer=await adsCustomer(read,row.customer_id),dateRange=month?adsMonthDates(month,customer.timeZone):adsDates(days,customer.timeZone),where=`segments.date BETWEEN '${dateRange.startDate}' AND '${dateRange.endDate}'`;
- const dailyRows=()=>read(row.customer_id,`SELECT segments.date, ${fields} FROM customer WHERE ${where} ORDER BY segments.date`);
- const [campaigns,daily]=dateRange.endDate<dateRange.startDate?[[],[]]:await Promise.all([
+ const hasDays=dateRange.endDate>=dateRange.startDate;
+ const prior=summary&&hasDays?precedingDateRange(dateRange):null;
+ const dailyWhere=prior?`segments.date BETWEEN '${prior.startDate}' AND '${dateRange.endDate}'`:where;
+ const dailyRows=()=>read(row.customer_id,`SELECT segments.date, ${fields} FROM customer WHERE ${dailyWhere} ORDER BY segments.date`);
+ const [campaigns,rows]=!hasDays?[[],[]]:await Promise.all([
   summary?[]:read(row.customer_id,`SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, ${fields} FROM campaign WHERE ${where} ORDER BY metrics.cost_micros DESC`),
   dailyRows()
  ]);
+ const daily=prior?rows.filter(r=>r.segments.date>=dateRange.startDate):rows;
  const sum=daily.reduce((a,r)=>{for(const k of ['impressions','clicks','costMicros','conversions','conversionsValue'])a[k]=(a[k]||0)+Number(r.metrics?.[k]||0);return a;},{});
  const activity=daily.map(r=>({date:r.segments.date,...metrics(r.metrics)}));
- if(summary)return {dateRange,currency:customer.currencyCode,totals:metrics(sum),daily:activity};
+ if(summary){
+  const previousClicks=prior?rows.reduce((total,r)=>r.segments.date<dateRange.startDate?total+Number(r.metrics?.clicks||0):total,0):null;
+  return {dateRange,currency:customer.currencyCode,totals:metrics(sum),daily:activity,previousClicks};
+ }
  let calls=[],callsError=null;
  try{calls=await getAdsCalls(read,row.customer_id,dateRange);}catch(error){callsError=error.code||'ads_unavailable';}
  return {source:'google-ads',calls,callsError,month,callNote:'Google Ads call reporting only. Full caller phone numbers and campaign attribution are not exposed by the call_view API. Country/area codes appear when Google makes them available. Times use the account time zone. Calls are distinct from conversion totals.',customerId:row.customer_id,accountName:customer.descriptiveName,currency:customer.currencyCode,timeZone:customer.timeZone,dateRange,fetchedAt:new Date().toISOString(),totals:metrics(sum),campaigns:campaigns.map(r=>({id:r.campaign.id,name:r.campaign.name,status:r.campaign.status,type:r.campaign.advertisingChannelType,...metrics(r.metrics)})),daily:activity,note:'Selected reporting period in the Google Ads account time zone; the current month ends yesterday. All campaigns with reported activity are included. Conversions can be fractional and can change as attribution completes. Conversion value reflects Google Ads configuration; it is not independently verified revenue.'};
