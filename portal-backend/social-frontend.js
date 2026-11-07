@@ -2,8 +2,8 @@ async function renderSocial(seq){
  const {channels,meta}=await api('/api/workspaces/'+state.workspace.id+'/social');
  if(seq!==state.sequence)return;
  const platforms={
-  facebook:['Facebook','Page and post reach, engagement and follower trends.'],
-  instagram:['Instagram','Post and Reel reach, views, interactions and follower trends.'],
+  facebook:['Facebook','Page views, followers and recent post shares.'],
+  instagram:['Instagram','Followers, recent posts, likes and comments.'],
   tiktok:['TikTok','Public video views, likes, comments and shares.'],
   linkedin:['LinkedIn','Company Page visits, followers and post engagement.'],
   youtube:['YouTube','Video views, engagement, watch time and subscriber activity.']
@@ -22,11 +22,12 @@ async function renderSocial(seq){
 
 function renderMetaPosts(platform,report,fetchedAt){
  const facebook=platform==='facebook',count=value=>value==null?'—':fmt(value);
- const columns=['Published','Post',facebook?'Reactions':'Likes','Comments',...(facebook?['Shares']:[])];
+ const columns=['Published','Post',...(facebook?['Shares']:['Likes','Comments'])];
  const rows=report.posts.map(post=>{
   const title=esc(post.title?.slice(0,140)||post.type||'Open post');
   const link=/^https:\/\/(?:www\.|m\.)?(?:facebook\.com|instagram\.com)\//i.test(post.url||'')?`<a href="${esc(post.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title;
-  return `<tr><td>${esc(post.date?.slice(0,10)||'—')}</td><td>${link}</td><td>${count(post.reactions)}</td><td>${count(post.comments)}</td>${facebook?`<td>${count(post.shares)}</td>`:''}</tr>`;
+  return `<tr><td>${esc(post.date?.slice(0,10)||'—')}</td><td>${link}</td>${facebook?`<td>${count(post.shares)}</td>`:`<td>${count(post.reactions)}</td><td>${count(post.comments)}</td>`}</tr>`;
  });
- return `<p>${count(report.followers)} followers · Updated ${esc(new Date(fetchedAt).toLocaleString())}</p><p>Latest posts with totals reported by Meta.</p><div class="table-wrap"><table><thead><tr>${columns.map(column=>`<th>${column}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${columns.length}">No posts returned by Meta.</td></tr>`}</tbody></table></div>`;
+ const views=report.views?.map(day=>`${esc(day.end?.slice(0,10)||'—')} · ${count(day.total)} views`).join('<br>');
+ return `<p>${count(report.followers)} followers · Updated ${esc(new Date(fetchedAt).toLocaleString())}</p>${views?`<p><strong>Daily Page views by period end</strong><br>${views}</p>`:''}<p>Latest posts with totals reported by Meta.</p><div class="table-wrap"><table><thead><tr>${columns.map(column=>`<th>${column}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${columns.length}">No posts returned by Meta.</td></tr>`}</tbody></table></div>`;
 }
