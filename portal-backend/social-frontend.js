@@ -85,7 +85,7 @@ function renderYouTubeCard(report,canConnect,url){
  const params=new URLSearchParams(location.search);
  const outcomes={
   cancelled:'YouTube authorization was cancelled.',
-  'wrong-account':'Sign in with the VNW Media reporting account.',
+  'wrong-account':'Choose the Google account that owns the VNW Media YouTube channel.',
   'wrong-channel':'The selected YouTube channel does not match '+new URL(url).pathname.slice(1)+'.',
   permissions:'Grant both read-only YouTube permissions to connect.',
   failed:'YouTube could not verify the report. Check API access and try again.'

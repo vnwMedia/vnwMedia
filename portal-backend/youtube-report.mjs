@@ -5,7 +5,8 @@ export const youtubeScopes=[
  'https://www.googleapis.com/auth/youtube.readonly',
  'https://www.googleapis.com/auth/yt-analytics.readonly'
 ];
-export const youtubeHandle='vnwmedia_llc';
+export const youtubeHandle='vnwmedia_';
+export const youtubeAccount='vnwinecoor@gmail.com';;
 export const youtubeCredentials=env=>({GOOGLE_CLIENT_ID:env.YOUTUBE_GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET:env.YOUTUBE_GOOGLE_CLIENT_SECRET});
 export const youtubeConfigured=env=>Boolean(env.YOUTUBE_GOOGLE_CLIENT_ID&&env.YOUTUBE_GOOGLE_CLIENT_SECRET&&env.YOUTUBE_GOOGLE_CLIENT_ID!==env.GOOGLE_CLIENT_ID);
 const dataApi='https://www.googleapis.com/youtube/v3/';

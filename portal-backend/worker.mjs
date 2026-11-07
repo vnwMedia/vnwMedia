@@ -7,7 +7,7 @@ import {SEARCH_SCOPE,searchRequest,getSearchReport,getSearchHistory} from './sea
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
 import {getMetaReport} from './meta-report.mjs';
 import {getTiktokReport,saveTiktokConnection,tiktokCallbackPath,tiktokConfigured,tiktokScopes} from './tiktok-report.mjs';
-import {getYouTubeReport,revokeYouTube,youtubeConfigured,youtubeCredentials,youtubeHandle,youtubeScopes} from './youtube-report.mjs';
+import {getYouTubeReport,revokeYouTube,youtubeAccount,youtubeConfigured,youtubeCredentials,youtubeHandle,youtubeScopes} from './youtube-report.mjs';
 const reportingEmail='vnwinecoor@vnwmedia.com';
 const agencyWorkspaceId='72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329';
 const socialChannels={
@@ -76,7 +76,7 @@ async function beginOAuth(req,env,purpose,user=null,workspaceId=null) {
  if(purpose==='search') Object.assign(params,{scope:'openid email '+SEARCH_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
  if(purpose==='drive') Object.assign(params,{scope:'openid email '+DRIVE_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
  if(purpose==='ads') Object.assign(params,{scope:'openid email '+ADS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
- if(purpose==='youtube') Object.assign(params,{client_id:env.YOUTUBE_GOOGLE_CLIENT_ID,scope:['openid','email',...youtubeScopes].join(' '),access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+ if(purpose==='youtube') Object.assign(params,{client_id:env.YOUTUBE_GOOGLE_CLIENT_ID,scope:['openid','email',...youtubeScopes].join(' '),access_type:'offline',prompt:'consent select_account',login_hint:youtubeAccount});
  url.search=new URLSearchParams(params).toString();return redirect(url.href,[setCookie('__Host-vnw-oauth',browser,600)]);
 }
 async function callback(req,env,url) {
@@ -111,7 +111,7 @@ async function callback(req,env,url) {
  const purpose=attempt.purpose;
  if(purpose==='youtube'){
   if(id!==agencyWorkspaceId||user.email.toLowerCase()!==reportingEmail)fail(404,'not_found');
-  if(identity.email.toLowerCase()!==reportingEmail)return redirect(youtubeDestination+'&youtube=wrong-account',[cleared]);
+  if(identity.email.toLowerCase()!==youtubeAccount)return redirect(youtubeDestination+'&youtube=wrong-account',[cleared]);
   if(!youtubeScopes.every(scope=>tokens.scope?.split(' ').includes(scope))||!tokens.refresh_token)
    return redirect(youtubeDestination+'&youtube=permissions',[cleared]);
   const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,id);
