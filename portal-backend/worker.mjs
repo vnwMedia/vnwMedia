@@ -7,6 +7,7 @@ import {SEARCH_SCOPE,searchRequest,getSearchReport,getSearchHistory} from './sea
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
 import {getMetaReport} from './meta-report.mjs';
 import {getTiktokReport,saveTiktokConnection,tiktokCallbackPath,tiktokConfigured,tiktokScopes} from './tiktok-report.mjs';
+import {getYouTubeReport,revokeYouTube,youtubeConfigured,youtubeCredentials,youtubeHandle,youtubeScopes} from './youtube-report.mjs';
 const reportingEmail='vnwinecoor@vnwmedia.com';
 const agencyWorkspaceId='72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329';
 const socialChannels={
@@ -19,7 +20,7 @@ const socialChannels={
   instagram:'https://www.instagram.com/vnwmediallc/',
   tiktok:'https://www.tiktok.com/@vnwmedia',
   linkedin:'https://www.linkedin.com/company/vnw-media-llc',
-  youtube:'https://www.youtube.com/@vnwmedia'
+  youtube:'https://www.youtube.com/@'+youtubeHandle
  }
 };
 const json=(data,status=200)=>Response.json(data,{status});
@@ -75,6 +76,7 @@ async function beginOAuth(req,env,purpose,user=null,workspaceId=null) {
  if(purpose==='search') Object.assign(params,{scope:'openid email '+SEARCH_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
  if(purpose==='drive') Object.assign(params,{scope:'openid email '+DRIVE_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
  if(purpose==='ads') Object.assign(params,{scope:'openid email '+ADS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+ if(purpose==='youtube') Object.assign(params,{client_id:env.YOUTUBE_GOOGLE_CLIENT_ID,scope:['openid','email',...youtubeScopes].join(' '),access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
  url.search=new URLSearchParams(params).toString();return redirect(url.href,[setCookie('__Host-vnw-oauth',browser,600)]);
 }
 async function callback(req,env,url) {
@@ -83,10 +85,14 @@ async function callback(req,env,url) {
  const attempt=await env.DB.prepare("DELETE FROM oauth_attempts WHERE state_hash=? AND browser_hash=? AND expires>? AND purpose<>'tiktok' RETURNING *").bind(await hash(state),await hash(browser),now()).first();
  if(!attempt) fail(400,'invalid_oauth_state');
  const cleared=setCookie('__Host-vnw-oauth','',0);
+ const youtubeDestination='/client-login/?workspace='+encodeURIComponent(agencyWorkspaceId)+'&view=social';
+ if(attempt.purpose==='youtube'&&url.searchParams.has('error'))return redirect(youtubeDestination+'&youtube=cancelled',[cleared]);
  if(url.searchParams.has('error')) return redirect('/client-login/?auth=cancelled',[cleared]);
  const code=url.searchParams.get('code');if(!code) fail(400,'missing_oauth_code');
- const tokens=await tokenRequest(env,{grant_type:'authorization_code',code,code_verifier:attempt.verifier,redirect_uri:env.PORTAL_ORIGIN+'/auth/google/callback'});
- const identity=await verifyIdentity(tokens.id_token,env,attempt.nonce);
+ if(attempt.purpose==='youtube'&&!youtubeConfigured(env))fail(503,'youtube_setup_required');
+ const credentials=attempt.purpose==='youtube'?youtubeCredentials(env):env;
+ const tokens=await tokenRequest(credentials,{grant_type:'authorization_code',code,code_verifier:attempt.verifier,redirect_uri:env.PORTAL_ORIGIN+'/auth/google/callback'});
+ const identity=await verifyIdentity(tokens.id_token,credentials,attempt.nonce);
  if(attempt.purpose==='login') {
   const email=identity.email.toLowerCase();
   // Existing users are identified by immutable Google subject, not reassignable email.
@@ -103,6 +109,27 @@ async function callback(req,env,url) {
  await workspaceAccess(env,user,attempt.workspace_id);
  const id=attempt.workspace_id;
  const purpose=attempt.purpose;
+ if(purpose==='youtube'){
+  if(id!==agencyWorkspaceId||user.email.toLowerCase()!==reportingEmail)fail(404,'not_found');
+  if(identity.email.toLowerCase()!==reportingEmail)return redirect(youtubeDestination+'&youtube=wrong-account',[cleared]);
+  if(!youtubeScopes.every(scope=>tokens.scope?.split(' ').includes(scope))||!tokens.refresh_token)
+   return redirect(youtubeDestination+'&youtube=permissions',[cleared]);
+  const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,id);
+  try{
+   const existing=await env.DB.prepare('SELECT * FROM youtube_connections WHERE workspace_id=?').bind(id).first();
+   const report=await getYouTubeReport(env,id,cipher,existing?.channel_id);
+   if(existing){
+    const updated=await env.DB.prepare('UPDATE youtube_connections SET refresh_cipher=? WHERE workspace_id=? AND refresh_cipher=?').bind(cipher,id,existing.refresh_cipher).run();
+    if(!updated.meta.changes)fail(409,'connection_changed');
+   }else{
+    await env.DB.prepare('INSERT INTO youtube_connections(workspace_id,channel_id,refresh_cipher) VALUES(?,?,?)').bind(id,report.id,cipher).run();
+   }
+  }catch(error){
+   return redirect(youtubeDestination+'&youtube='+(error.code==='youtube_wrong_channel'?'wrong-channel':'failed'),[cleared]);
+  }
+  await audit(env,user,id,'youtube_authorized');
+  return redirect(youtubeDestination,[cleared]);
+ }
  const connectionTypes={
   analytics:['analytics_connections',ANALYTICS_SCOPE,'property_id'],
   search:['search_connections',SEARCH_SCOPE,'site_url'],
@@ -174,19 +201,42 @@ async function route(req,env) {
    await env.DB.prepare('INSERT INTO workspaces(id,name) VALUES(?,?)').bind(id,name).run();await audit(env,user,id,'workspace_created');
    return json({id,name},201);
   }
-  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-history|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync|social|tiktok-authorize)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
+  const match=path.match(/^\/api\/workspaces\/([a-zA-Z0-9-]{1,64})\/(analytics|connection|authorize|property|members|search|search-history|search-connection|search-authorize|search-property|ads|ads-connection|ads-authorize|ads-customer|keyword-rankings|drive-connection|drive-authorize|drive-source|drive-sync|social|tiktok-authorize|youtube-authorize|youtube-connection)(?:\/([a-zA-Z0-9-]{1,64}))?$/);
   if(!match) fail(404,'not_found');
   const [,id,action,memberId]=match;
   await workspaceAccess(env,user,id);
   if(memberId&&action!=='members') fail(404,'not_found');
   if(action==='tiktok-authorize'&&req.method==='POST')return beginTiktok(env,user,id);
+  if(action==='youtube-authorize'&&req.method==='POST'){
+   admin(user);
+   if(id!==agencyWorkspaceId||user.email.toLowerCase()!==reportingEmail)fail(404,'not_found');
+   if(!youtubeConfigured(env))fail(503,'youtube_setup_required');
+   if((await body(req)).acceptPrivacy!==true)fail(400,'youtube_privacy_required');
+   const result=await beginOAuth(req,env,'youtube',user,id),response=json({url:result.headers.get('Location')});
+   response.headers.set('Set-Cookie',result.headers.get('Set-Cookie'));
+   return response;
+  }
+  if(action==='youtube-connection'&&req.method==='DELETE'){
+   admin(user);
+   if(id!==agencyWorkspaceId||user.email.toLowerCase()!==reportingEmail||!youtubeConfigured(env))fail(404,'not_found');
+   const connection=await env.DB.prepare('SELECT refresh_cipher FROM youtube_connections WHERE workspace_id=?').bind(id).first();
+   if(connection)await revokeYouTube(env,id,connection.refresh_cipher);
+   await env.DB.prepare('DELETE FROM youtube_connections WHERE workspace_id=? AND refresh_cipher=?').bind(id,connection?.refresh_cipher||'').run();
+   await audit(env,user,id,'youtube_disconnected');
+   return json({ok:true});
+  }
   if(action==='social'&&req.method==='GET') {
    const channels=socialChannels[id]||{};
    if(id!==agencyWorkspaceId)return json({channels});
    await limit(env,'social:'+user.id+':'+id,12);
-   const [meta,tiktok]=await Promise.all([
+   const youtubeOwner=user.is_admin===1&&user.email.toLowerCase()===reportingEmail;
+   const youtubeCanConnect=youtubeOwner&&youtubeConfigured(env);
+   const youtubeConnection=youtubeCanConnect?await env.DB.prepare('SELECT * FROM youtube_connections WHERE workspace_id=?').bind(id).first():null;
+   const [meta,tiktok,youtube]=await Promise.all([
     env.META_VNW_PAGE_TOKEN&&env.META_GRAPH_VERSION?getMetaReport(env,url.searchParams.get('start'),url.searchParams.get('end')):null,
-    tiktokConfigured(env)?getTiktokReport(env,id).catch(error=>({error:error.code==='tiktok_reconnect_required'?'reconnect':'unavailable'})):null
+    tiktokConfigured(env)?getTiktokReport(env,id).catch(error=>({error:error.code==='tiktok_reconnect_required'?'reconnect':'unavailable'})):null,
+    youtubeConnection?getYouTubeReport(env,id,youtubeConnection.refresh_cipher,youtubeConnection.channel_id)
+     .catch(error=>({error:['youtube_wrong_channel','google_reauthorization_required'].includes(error.code)?'reconnect':'unavailable'})):null
    ]);
    let tiktokHistory=null;
    if(tiktokConfigured(env)){
@@ -195,7 +245,7 @@ async function route(req,env) {
      tiktokHistory=await getTiktokHistory(env,id);
     }catch{console.error('TikTok history unavailable.');}
    }
-   return json({channels,meta,tiktok,tiktokHistory,tiktokCanConnect:tiktokConfigured(env)&&user.is_admin===1});
+   return json({channels,meta,tiktok,tiktokHistory,tiktokCanConnect:tiktokConfigured(env)&&user.is_admin===1,youtube,youtubeCanConnect,youtubeSetupRequired:youtubeOwner&&!youtubeCanConnect});
   }
   if(action==='keyword-rankings'&&req.method==='GET') {
    const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});

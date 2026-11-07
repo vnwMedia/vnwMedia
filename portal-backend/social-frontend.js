@@ -1,7 +1,7 @@
 async function renderSocial(seq){
  const range=state.metaRange;
  const query=range?.workspace===state.workspace.id?`?${new URLSearchParams({start:range.start,end:range.end})}`:'';
- const {channels,meta,tiktok,tiktokHistory,tiktokCanConnect}=await api('/api/workspaces/'+state.workspace.id+'/social'+query);
+ const {channels,meta,tiktok,tiktokHistory,tiktokCanConnect,youtube,youtubeCanConnect,youtubeSetupRequired}=await api('/api/workspaces/'+state.workspace.id+'/social'+query);
  if(seq!==state.sequence)return;
  const platforms={
   facebook:['Facebook','Page views, followers and recent post shares.'],
@@ -15,11 +15,37 @@ async function renderSocial(seq){
   const [name,description]=platforms[key];
   const url=channels[key];
   if(key==='tiktok'&&(tiktok||tiktokCanConnect))return renderTiktokCard(tiktok,tiktokCanConnect,url,tiktokHistory);
+  if(key==='youtube'&&(youtube||youtubeCanConnect||youtubeSetupRequired))return renderYouTubeCard(youtube,youtubeCanConnect,url);
   const report=meta?.[key],unavailable=meta&&Object.hasOwn(meta,key)&&!report;
   const status=unavailable?'Meta could not return this report. Check the portal’s reporting access.':url?'Channel identified. Reporting authorization is pending.':'No channel assigned to this workspace.';
   const badge=report?'LIVE DATA':unavailable?'UNAVAILABLE':url?'AUTHORIZATION PENDING':'NOT CONNECTED';
   return `<article class="card${report?' social-meta-card':''}">${cardHead(name,description,badge)}${report?renderMetaPosts(key,report,meta):`<p>${status}</p>`}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open ${name} channel ↗</a></p>`:''}</article>`;
  }).join('')+'</div>';
+ $('#youtube-connect')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;button.disabled=true;
+  try{
+   if(!$('#youtube-privacy').checked){
+    $('#youtube-status').textContent='Review and accept the portal privacy policy before connecting.';
+    button.disabled=false;
+    return;
+   }
+   const {url}=await api('/api/workspaces/'+state.workspace.id+'/youtube-authorize','POST',{acceptPrivacy:true});
+   const target=new URL(url);
+   if(target.origin!=='https://accounts.google.com')throw new Error('Unexpected authorization destination');
+   location.assign(target.href);
+  }catch{
+   button.disabled=false;$('#youtube-status').textContent='Could not open YouTube authorization. Try again.';
+  }
+ });
+ $('#youtube-disconnect')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;button.disabled=true;
+  try{
+   await api('/api/workspaces/'+state.workspace.id+'/youtube-connection','DELETE');
+   await show('social');
+  }catch{
+   button.disabled=false;$('#youtube-status').textContent='Could not disconnect YouTube. Try again.';
+  }
+ });
  $('#tiktok-connect')?.addEventListener('click',async event=>{
   const button=event.currentTarget;button.disabled=true;
   try{
@@ -53,6 +79,37 @@ async function renderSocial(seq){
  });
  $('#meta-date-reset')?.addEventListener('click',()=>{state.metaRange=null;show('social');});
  $('#notice').textContent='Private workspace · '+state.workspace.name+' · Social media';
+}
+
+function renderYouTubeCard(report,canConnect,url){
+ const params=new URLSearchParams(location.search);
+ const outcomes={
+  cancelled:'YouTube authorization was cancelled.',
+  'wrong-account':'Sign in with the VNW Media reporting account.',
+  'wrong-channel':'The selected YouTube channel does not match '+new URL(url).pathname.slice(1)+'.',
+  permissions:'Grant both read-only YouTube permissions to connect.',
+  failed:'YouTube could not verify the report. Check API access and try again.'
+ };
+ const outcome=params.get('workspace')===state.workspace.id&&Object.hasOwn(outcomes,params.get('youtube'))?outcomes[params.get('youtube')]:null;
+ const live=report&&!report.error;
+ const handle=new URL(url).pathname.slice(1);
+ const message=outcome||(report?.error==='reconnect'?'YouTube access needs to be authorized again.':report?.error?'YouTube reports are temporarily unavailable.':live?'':canConnect?'Connect '+handle+' to read channel and video reports.':'The portal’s dedicated YouTube authorization is awaiting setup.');
+ const count=value=>Number.isFinite(value)?fmt(value):'—';
+ const controls=canConnect?`<label><input type="checkbox" id="youtube-privacy"> I agree to the <a href="/privacy-policy/" target="_blank" rel="noopener">portal privacy policy</a>.</label>
+ <div class="intro-actions"><button type="button" class="pill pill-outline" id="youtube-connect">${report?'Reconnect YouTube':'Connect YouTube'} <span aria-hidden="true">↗</span></button>${report?'<button type="button" class="pill pill-outline" id="youtube-disconnect">Revoke YouTube access</button>':''}</div>`:'';
+ return `<article class="card social-meta-card">${cardHead('YouTube',live?`${esc(report.name)} · ${esc(handle)}`:esc(handle),live?'LIVE DATA':report?'UNAVAILABLE':'NOT CONNECTED')}
+ <p id="youtube-status" role="status">${esc(message)}</p>
+ ${live?`<section><h3>Channel activity</h3><p>${esc(report.startDate)} to ${esc(report.endDate)} · YouTube Analytics may lag by a few days.</p>
+ <div class="table-wrap"><table><thead><tr><th>Views</th><th>Watch time</th><th>Likes</th><th>Comments</th><th>Shares</th><th>Subscribers gained</th><th>Subscribers lost</th></tr></thead><tbody><tr>
+ <td>${count(report.totals.views)}</td><td>${Number.isFinite(report.totals.estimatedMinutesWatched)?fmt(report.totals.estimatedMinutesWatched)+' min':'—'}</td>
+ <td>${count(report.totals.likes)}</td><td>${count(report.totals.comments)}</td><td>${count(report.totals.shares)}</td>
+ <td>${count(report.totals.subscribersGained)}</td><td>${count(report.totals.subscribersLost)}</td></tr></tbody></table></div>
+ ${report.daily.length?trendChart(report.daily):''}</section>
+ <section><h3>Recent public videos</h3><p>Lifetime video counts · Current channel subscribers ${count(report.subscribers)}</p>
+ ${report.videos.length?`<div class="table-wrap"><table><thead><tr><th>Video</th><th>Published</th><th>Views</th><th>Likes</th><th>Comments</th></tr></thead><tbody>
+ ${report.videos.map(video=>`<tr><td><a href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">${esc(video.title)}</a></td><td>${esc(video.date)}</td><td>${count(video.views)}</td><td>${count(video.likes)}</td><td>${count(video.comments)}</td></tr>`).join('')}
+ </tbody></table></div>`:'<p>No public videos were returned from the recent uploads.</p>'}</section>`:''}
+ ${controls}<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open YouTube channel ↗</a></p></article>`;
 }
 
 function renderTiktokCard(report,canConnect,url,history){

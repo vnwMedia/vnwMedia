@@ -131,3 +131,7 @@ returned $3,817.75 spend, 122 call records, 38 calls lasting at least 60 seconds
 workbook's spend and call count, while campaign names in the workbook differ from the
 actual HELP_Ads_May_25 and HELP_Website_Traffic names shown by the API. The workbook
 was inspected only as a reference and is not a PPC data source for the portal.
+
+## YouTube reporting
+
+The VNW Media workspace has a read-only connector for the signed-in channel `@vnwmedia_llc`. It is only available to the agency reporting administrator. Create a dedicated Google Cloud project and enable YouTube Data API v3 and YouTube Analytics API. Use this project's Web OAuth client exclusively for the YouTube connector so revoking YouTube access does not invalidate the portal's other Google grants. Register the exact callback `PORTAL_ORIGIN/auth/google/callback`, add `vnwinecoor@vnwmedia.com` to the consent screen's test users if applicable, and set `YOUTUBE_GOOGLE_CLIENT_ID` and `YOUTUBE_GOOGLE_CLIENT_SECRET` privately on the portal app. Then open Social media and approve the two read-only YouTube permissions. A connection is only saved after it can read the assigned channel and report.

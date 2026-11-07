@@ -22,7 +22,7 @@ CREATE INDEX sessions_expiry ON sessions(expires);
 CREATE TABLE oauth_attempts (
  state_hash TEXT PRIMARY KEY, browser_hash TEXT NOT NULL,
  verifier TEXT NOT NULL, nonce TEXT NOT NULL,
- purpose TEXT NOT NULL CHECK(purpose IN ('login','analytics','search','ads','drive','tiktok')),
+ purpose TEXT NOT NULL CHECK(purpose IN ('login','analytics','search','ads','drive','tiktok','youtube')),
  session_hash TEXT, workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
  expires INTEGER NOT NULL
 );
@@ -69,3 +69,5 @@ CREATE TABLE IF NOT EXISTS drive_report_files (
 );
 
 CREATE TABLE IF NOT EXISTS tiktok_snapshots(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,day TEXT NOT NULL,counters TEXT NOT NULL,PRIMARY KEY(workspace_id,day));
+
+CREATE TABLE youtube_connections (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,channel_id TEXT NOT NULL,refresh_cipher TEXT NOT NULL);

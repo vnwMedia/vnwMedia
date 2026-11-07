@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS oauth_attempts (
  browser_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  verifier VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  nonce VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- purpose ENUM('login','analytics','search','ads','drive','tiktok') NOT NULL,
+ purpose ENUM('login','analytics','search','ads','drive','tiktok','youtube') NOT NULL,
  session_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin,
  workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin,
  expires BIGINT NOT NULL, INDEX oauth_expiry(expires),
@@ -105,3 +105,10 @@ CREATE TABLE IF NOT EXISTS drive_report_files (
  workspace_id VARCHAR(36) NOT NULL, file_id VARCHAR(128) NOT NULL, modified_time VARCHAR(64) NOT NULL,
  PRIMARY KEY(workspace_id,file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS youtube_connections (
+ workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ channel_id VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ refresh_cipher MEDIUMTEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
