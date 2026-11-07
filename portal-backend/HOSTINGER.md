@@ -18,6 +18,7 @@ From repository root, run `node portal-backend/package-hostinger.mjs`. Zip the c
 - `INITIAL_ADMIN_EMAIL`: the administrator's Google account email, configured privately. Remove after initial provisioning. The application does not re-enable existing administrators on each restart.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: credentials for this portal's Google Web OAuth client.
 - `TOKEN_ENCRYPTION_KEY`: 32 random bytes encoded as base64, private to this portal.
+- `META_VNW_PAGE_TOKEN` and `META_GRAPH_VERSION`: optional, private VNW Media Facebook Page reporting configuration. Use a Page token authorized for the VNW Media app and its own Facebook Page and linked professional Instagram account. Enter the token only in the separate app’s private settings. The report reads followers and recent post engagement; it validates both asset identities and sends no publishing or account changes.
 
 The application starts in a setup-required state when these are incomplete. It does not allow login, data access, auto-register users or display fake reports. Never publish the database password, secret key or refresh tokens. Credential creation and Google consent must be completed through the user's authorized private setup steps.
 

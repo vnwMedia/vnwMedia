@@ -7,7 +7,7 @@ rmSync(output,{recursive:true,force:true});mkdirSync(output,{recursive:true});
 const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
 pkg.scripts={start:'node app.mjs',build:'node verify-build.mjs'};
 writeFileSync(join(output,'package.json'),JSON.stringify(pkg,null,2)+'\n');
-for(const file of ['package-lock.json','app.mjs','server.mjs','mysql.mjs','worker.mjs','security.mjs','google.mjs','search-console.mjs','google-ads.mjs','keyword-rankings.mjs','drive-reports.mjs','migrate-mysql.mjs'])copyFileSync(join(root,file),join(output,file));
+for(const file of ['package-lock.json','app.mjs','server.mjs','mysql.mjs','worker.mjs','security.mjs','google.mjs','search-console.mjs','google-ads.mjs','keyword-rankings.mjs','drive-reports.mjs','meta-report.mjs','migrate-mysql.mjs'])copyFileSync(join(root,file),join(output,file));
 cpSync(join(root,'public'),join(output,'public'),{recursive:true});cpSync(join(root,'mysql-migrations'),join(output,'mysql-migrations'),{recursive:true});
 writeFileSync(join(output,'verify-build.mjs'),`import {readFileSync} from 'node:fs';\nconst html=readFileSync(new URL('./public/client-login/index.html',import.meta.url),'utf8');\nif(!html.includes('data-portal-mode="secure"'))throw new Error('Secure frontend missing');\nconsole.log('VNW secure portal assets verified.');\n`);
 console.log('Prepared direct Hostinger upload folder. Secrets and private admin provisioning excluded.');

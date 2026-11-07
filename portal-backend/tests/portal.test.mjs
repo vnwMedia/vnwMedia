@@ -36,6 +36,27 @@ test('social reporting returns only the channels assigned to the authorized work
  const agency=await (await worker.fetch(request(agencyPath,'admin'),env)).json();
  assert.deepEqual(Object.keys(agency.channels),['facebook','instagram','tiktok','linkedin','youtube']);
  assert.equal(agency.channels.tiktok,'https://www.tiktok.com/@vnwmedia');
+ env.META_GRAPH_VERSION='v26.0';env.META_VNW_PAGE_TOKEN='test-page-token';
+ const reads=[];
+ mockGoogle(async(url,options)=>{
+  assert.equal(url.hostname,'graph.facebook.com');
+  assert.equal(options.headers.Authorization,'Bearer test-page-token');
+  assert.equal(url.searchParams.has('access_token'),false);
+  reads.push(url.pathname);
+  if(url.pathname.endsWith('/posts'))return Response.json({data:[{reactions:{summary:{total_count:9}}}]});
+  if(url.pathname.endsWith('/media'))return Response.json({data:[{like_count:12,comments_count:2}]});
+  if(url.searchParams.get('fields').includes('instagram_business_account'))return Response.json({id:'175860625844689',instagram_business_account:{id:'123',username:'vnwmediallc',followers_count:138}});
+  return Response.json({id:'175860625844689',followers_count:1900});
+ });
+ try{
+  assert.equal((await worker.fetch(request(agencyPath,'bob'),env)).status,404);
+  assert.equal(reads.length,0);
+  const result=await (await worker.fetch(request(agencyPath,'admin'),env)).text();
+  const {meta}=JSON.parse(result);
+  assert.equal(meta.facebook.posts[0].reactions,9);
+  assert.equal(meta.instagram.posts[0].reactions,12);
+  assert(!result.includes('test-page-token'));
+ }finally{globalThis.fetch=originalFetch;}
 });
 function mockGoogle(handler){globalThis.fetch=handler;}
 function reports(){return {reports:[{rows:[{metricValues:[{value:'120'},{value:'80'},{value:'0.5'},{value:'6'}]}],metadata:{timeZone:'America/New_York',currencyCode:'USD'}},{rows:[{metricValues:[{value:'100'},{value:'70'},{value:'0.4'},{value:'4'}]}]},{rows:[{dimensionValues:[{value:'20261101'}],metricValues:[{value:'120'}]}]},{rows:[{dimensionValues:[{value:'Organic Search'}],metricValues:[{value:'120'}]}]},{rows:[{dimensionValues:[{value:'1'},{value:'12'}],metricValues:[{value:'120'}]}]}]};}

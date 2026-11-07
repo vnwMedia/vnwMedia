@@ -4,13 +4,15 @@ import {now,fail,random,hash,cookie,setCookie,sameOrigin,session,admin,workspace
 import {ANALYTICS_SCOPE,tokenRequest,verifyIdentity,accessToken,analyticsPost,getAnalytics} from './google.mjs';
 import {SEARCH_SCOPE,searchRequest,getSearchReport,getSearchHistory} from './search-console.mjs';
 import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
+import {getMetaReport} from './meta-report.mjs';
 const reportingEmail='vnwinecoor@vnwmedia.com';
+const agencyWorkspaceId='72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329';
 const socialChannels={
  '6735f694-dd63-4ff6-a0af-38fdfa777e96':{
   youtube:'https://www.youtube.com/channel/UC31IWC8K6msaKfBAVyfJuRQ',
   tiktok:'https://www.tiktok.com/@earthood'
  },
- '72eb5f77-7d5c-4c6d-be9d-aaa8fdbba329':{
+ [agencyWorkspaceId]:{
   facebook:'https://www.facebook.com/vnwmedia/',
   instagram:'https://www.instagram.com/vnwmediallc/',
   tiktok:'https://www.tiktok.com/@vnwmedia',
@@ -134,7 +136,10 @@ async function route(req,env) {
   await workspaceAccess(env,user,id);
   if(memberId&&action!=='members') fail(404,'not_found');
   if(action==='social'&&req.method==='GET') {
-   return json({channels:socialChannels[id]||{}});
+   const channels=socialChannels[id]||{};
+   if(id!==agencyWorkspaceId||!env.META_VNW_PAGE_TOKEN||!env.META_GRAPH_VERSION)return json({channels});
+   await limit(env,'social:'+user.id+':'+id,12);
+   return json({channels,meta:await getMetaReport(env)});
   }
   if(action==='keyword-rankings'&&req.method==='GET') {
    const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});
