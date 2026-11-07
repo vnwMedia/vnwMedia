@@ -15,7 +15,10 @@ async function renderSeo(seq) {
     history.innerHTML = '<h2>12-month Search Console keyword history</h2><p>Loading monthly search positions…</p>';
     $('#report').prepend(history);
     api(path + '/search-history').then(data => {
-      if (seq === state.sequence) showSearchHistory(history, data);
+      if (seq === state.sequence) {
+        const snapshots = rankings.status === 'fulfilled' ? rankings.value.months : [];
+        showSearchHistory(history, data, snapshots);
+      }
     }).catch(error => {
       if (seq === state.sequence) history.querySelector('p').textContent = error.message;
     });
@@ -174,7 +177,7 @@ function showKeywordRankings(panel, months) {
 }
 
 
-function showSearchHistory(panel, {months, terms, referenceDate, trackedCount}) {
+function showSearchHistory(panel, {months, terms, referenceDate, trackedCount}, snapshots) {
   panel.querySelector('p').textContent = 'Monthly average position from finalized Google Web Search data. Lower is better. A dash means Google supplied no position for that query and month.';
   const reference = document.createElement('p');
   reference.className = 'fine';
@@ -187,6 +190,10 @@ function showSearchHistory(panel, {months, terms, referenceDate, trackedCount}) 
   panel.append(reference);
   const body = document.createElement('div');
   panel.append(body);
+  const keyFor = word => word.trim().toLowerCase().replace(/\s+/g, ' ');
+  const byMonth = new Map(snapshots.filter(month => month.date).map(month => [
+    month.month, {date:month.date, ranks:new Map(month.rows.map(([word, position]) => [keyFor(word), position]))}
+  ]));
   renderYearPositions(body, {
     dates: months.map(month => ({
       label: new Intl.DateTimeFormat('en-US', {month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(month.startDate+'T00:00:00Z')),
@@ -197,10 +204,42 @@ function showSearchHistory(panel, {months, terms, referenceDate, trackedCount}) 
     display: value => value === null ? '—' : value.toFixed(1),
     label: 'Average position by month',
     showSource: !!referenceDate,
+    exact: tracked.length ? (term, i) => {
+      const snapshot = byMonth.get(months[i].month);
+      if (!snapshot) return 'Awaiting snapshot';
+      const rank = snapshot.ranks.get(keyFor(term));
+      return rank == null ? '—' : '#' + String(rank).replaceAll(' & ', ' & #');
+    } : null,
   });
+  if (tracked.length && state.user?.isAdmin) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pill pill-outline';
+    button.textContent = 'Download monthly rank template';
+    button.addEventListener('click', () => {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',
+      }).formatToParts(new Date()).map(part => [part.type,part.value]));
+      const date = parts.year + '-' + parts.month + '-' + parts.day;
+      const quote = value => '"' + String(value).replaceAll('"','""') + '"';
+      const csv = ['Month,Snapshot date,Keyword,Position', ...tracked.map(({term}) =>
+        [date.slice(0,7),date,term,''].map(quote).join(',')
+      )].join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8;'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'monthly-keyword-ranks-' + date.slice(0,7) + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    const help = document.createElement('p');
+    help.className = 'fine';
+    help.textContent = 'Use a rank tracker with a consistent search engine, location, language and device. Set the snapshot date to the measurement date, then upload the completed CSV in Import monthly ranking reports.';
+    panel.append(help, button);
+  }
 }
 
-function renderYearPositions(target, {dates, terms, display, label, showSource=false}) {
+function renderYearPositions(target, {dates, terms, display, label, showSource=false, exact=null}) {
   const number = value => value !== null && value !== undefined && /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : null;
   function movement(before, after) {
     const prior = number(before), current = number(after);
@@ -212,6 +251,7 @@ function renderYearPositions(target, {dates, terms, display, label, showSource=f
   }
   const source = showSource ? '<th scope="col">Source</th>' : '';
   target.innerHTML = `<div class="portal-form"><label>Find a keyword<input type="search" placeholder="Filter this year’s table"></label></div>
+    ${exact ? '<label><input type="checkbox" data-show-exact checked> Show exact tracked ranks beside Search Console averages</label>' : ''}
     <p class="fine">Each Up or Down label compares with the preceding month. Period change compares the first and last available complete months. Scroll across to see all dates.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(label)}">
     <table style="min-width:1250px"><caption style="text-align:left;padding:.5rem 0">${esc(label)}</caption>
@@ -220,6 +260,7 @@ function renderYearPositions(target, {dates, terms, display, label, showSource=f
     ).join('')}<th scope="col">Period change</th></tr></thead><tbody></tbody></table></div>`;
   const input = target.querySelector('input');
   const tbody = target.querySelector('tbody');
+  const toggle = target.querySelector('[data-show-exact]');
   const render = () => {
     tbody.innerHTML = terms.filter(({term}) => term.toLowerCase().includes(input.value.trim().toLowerCase())).map(({term, tracked, positions}) => {
       const comparable = positions.filter((value,i) => !dates[i].partial && number(value) !== null);
@@ -227,10 +268,12 @@ function renderYearPositions(target, {dates, terms, display, label, showSource=f
       return '<tr><th scope="row">' + esc(term) + '</th>' +
         (showSource ? '<td>' + (tracked ? 'Workbook keyword' : 'Search Console query') + '</td>' : '') +
         positions.map((value, i) => '<td style="white-space:nowrap">' + esc(display(value)) +
-          (i && !dates[i].partial && !dates[i-1].partial ? '<br>' + movement(positions[i-1], value) : '') + '</td>').join('') +
+          (i && !dates[i].partial && !dates[i-1].partial ? '<br>' + movement(positions[i-1], value) : '') +
+          (toggle?.checked && tracked ? '<br><small>Exact: ' + esc(exact(term,i)) + '</small>' : '') + '</td>').join('') +
         '<td>' + (change || '—') + '</td></tr>';
     }).join('') || '<tr><td colspan="' + (dates.length + (showSource ? 3 : 2)) + '">No matching queries or keywords.</td></tr>';
   };
   input.addEventListener('input', render);
+  toggle?.addEventListener('change', render);
   render();
 }
