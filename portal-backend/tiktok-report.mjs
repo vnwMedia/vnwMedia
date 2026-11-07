@@ -8,12 +8,14 @@ const handle='vnwmedia';
 
 async function exchange(env,params){
  const response=await fetch(base+'/v2/oauth/token/',{
-  method:'POST',signal:AbortSignal.timeout(12000),
+  method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:AbortSignal.timeout(12000),
   body:new URLSearchParams({client_key:env.TIKTOK_CLIENT_KEY,client_secret:env.TIKTOK_CLIENT_SECRET,...params})
  });
- const token=await response.json();
+ const token=await response.json().catch(()=>fail(502,'tiktok_token_response'));
  if(token.error==='invalid_grant')fail(409,'tiktok_reconnect_required');
- if(!response.ok||token.error||!token.access_token||!token.refresh_token||!token.open_id||!(token.expires_in>0)||!(token.refresh_expires_in>0))fail(502,'tiktok_unavailable');
+ if(token.error==='invalid_client')fail(502,'tiktok_invalid_client');
+ if(token.error==='invalid_request')fail(502,'tiktok_invalid_request');
+ if(!response.ok||token.error||!token.access_token||!token.refresh_token||!token.open_id||!(token.expires_in>0)||!(token.refresh_expires_in>0))fail(502,'tiktok_token_response');
  if(!tiktokScopes.every(scope=>token.scope?.split(',').includes(scope)))fail(403,'tiktok_permissions_required');
  return {access:token.access_token,refresh:token.refresh_token,subject:token.open_id,accessUntil:now()+Number(token.expires_in),refreshUntil:now()+Number(token.refresh_expires_in)};
 }
@@ -23,9 +25,10 @@ async function read(token,path,fields,input){
  const headers={Authorization:'Bearer '+token};
  if(input)headers['Content-Type']='application/json';
  const response=await fetch(url,{headers,signal:AbortSignal.timeout(12000),...(input?{method:'POST',body:JSON.stringify(input)}:{})});
- const result=await response.json();
+ const rejection=path.includes('/user/')?'tiktok_profile_response':'tiktok_video_response';
+ const result=await response.json().catch(()=>fail(502,rejection));
  if(response.status===401||result.error?.code==='access_token_invalid')fail(409,'tiktok_reconnect_required');
- if(!response.ok||result.error?.code!=='ok')fail(502,'tiktok_unavailable');
+ if(!response.ok||result.error?.code!=='ok'||!result.data)fail(502,rejection);
  return result.data;
 }
 
@@ -33,7 +36,7 @@ async function report(credentials){
  const {user}=await read(credentials.access,'/v2/user/info/','open_id,username');
  if(user?.open_id!==credentials.subject||user?.username?.toLowerCase()!==handle)fail(403,'tiktok_wrong_account');
  const {videos}=await read(credentials.access,'/v2/video/list/','id,title,video_description,create_time,view_count,like_count,comment_count,share_count',{max_count:20});
- if(!Array.isArray(videos))fail(502,'tiktok_unavailable');
+ if(!Array.isArray(videos))fail(502,'tiktok_video_response');
  return {handle,fetchedAt:new Date().toISOString(),videos:videos.map(video=>({
   title:video.title||video.video_description||'TikTok video',publishedAt:video.create_time,
   url:/^\d+$/.test(video.id)?`https://www.tiktok.com/@${handle}/video/${video.id}`:null,

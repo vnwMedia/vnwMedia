@@ -58,7 +58,15 @@ async function renderSocial(seq){
 function renderTiktokCard(report,canConnect,url){
  const live=Array.isArray(report?.videos);
  const callback=new URLSearchParams(location.search).get('tiktok');
- const outcomes={'wrong-account':'TikTok authorized a different account. Sign in as @vnwmedia and try again.',permissions:'Approve all three reporting permissions to connect.',cancelled:'TikTok authorization was cancelled.',failed:'TikTok authorization could not be completed.'};
+ const outcomes={'wrong-account':'TikTok authorized a different account. Sign in as @vnwmedia and try again.',permissions:'Approve all three reporting permissions to connect.',cancelled:'TikTok authorization was cancelled.',failed:'TikTok authorization could not be completed.',
+  'app-credentials':'TikTok rejected the test app credentials.',
+  'token-request':'TikTok rejected the request to exchange the authorization code.',
+  'token-response':'TikTok did not return usable reporting credentials.',
+  'profile-response':'TikTok did not return the authorized profile.',
+  'video-response':'TikTok did not return the public video report.',
+  expired:'TikTok could not use this authorization. Try connecting again.',
+  busy:'Another TikTok connection is in progress. Try again in a moment.',
+  storage:'The portal could not save the TikTok connection.'};
  const error=Object.hasOwn(outcomes,callback)?outcomes[callback]:report?.error==='reconnect'?'TikTok authorization expired. Reconnect @vnwmedia.':report?.error?'TikTok metrics are temporarily unavailable.':'';
  const count=n=>Number.isFinite(n)?fmt(n):'—';
  const rows=live?report.videos.map(video=>{

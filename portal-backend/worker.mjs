@@ -50,7 +50,14 @@ async function tiktokCallback(req,env,url){
  if(!code||url.searchParams.has('error'))return redirect(destination+'&tiktok=cancelled',[cleared]);
  try{await saveTiktokConnection(env,agencyWorkspaceId,code);}
  catch(error){
-  const status=error.code==='tiktok_wrong_account'?'wrong-account':error.code==='tiktok_permissions_required'?'permissions':'failed';
+  const outcomes={
+   tiktok_wrong_account:'wrong-account',tiktok_permissions_required:'permissions',
+   tiktok_invalid_client:'app-credentials',tiktok_invalid_request:'token-request',
+   tiktok_token_response:'token-response',tiktok_profile_response:'profile-response',
+   tiktok_video_response:'video-response',tiktok_reconnect_required:'expired',tiktok_busy:'busy',
+   ER_NO_SUCH_TABLE:'storage',ER_DUP_ENTRY:'storage',ER_NO_REFERENCED_ROW_2:'storage'
+  };
+  const status=Object.hasOwn(outcomes,error.code)?outcomes[error.code]:'failed';
   return redirect(destination+'&tiktok='+status,[cleared]);
  }
  await audit(env,user,agencyWorkspaceId,'tiktok_authorized');
