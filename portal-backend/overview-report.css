@@ -87,8 +87,8 @@
 }
 
 .overview-trend .chart {
+  width: 100%;
   height: auto;
-  max-height: 172px;
   margin-top: 6px;
 }
 
