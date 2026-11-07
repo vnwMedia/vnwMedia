@@ -25,6 +25,7 @@ export class MySQLDatabase {
   }
   let query=sql.replaceAll(' COLLATE NOCASE','');
   if(query.startsWith('INSERT INTO analytics_connections'))query="INSERT INTO analytics_connections(workspace_id,property_id,refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?) ON DUPLICATE KEY UPDATE property_id=NULL,refresh_cipher=VALUES(refresh_cipher),google_email=VALUES(google_email),status='connected',updated_at=VALUES(updated_at)";
+  if(query.startsWith('INSERT INTO search_connections'))query="INSERT INTO search_connections(workspace_id,site_url,refresh_cipher,google_email,status,updated_at) VALUES(?,NULL,?,?,'connected',?) ON DUPLICATE KEY UPDATE site_url=NULL,refresh_cipher=VALUES(refresh_cipher),google_email=VALUES(google_email),status='connected',updated_at=VALUES(updated_at)";
   if(query.startsWith('INSERT INTO users')&&query.includes('ON CONFLICT(email)'))query='INSERT INTO users(id,email,invite_expires) VALUES(?,?,?) ON DUPLICATE KEY UPDATE invite_expires=VALUES(invite_expires)';
   query=query.replace('INSERT OR IGNORE INTO memberships','INSERT IGNORE INTO memberships');
   const [result]=await (connection||this.pool).execute(query,args);
