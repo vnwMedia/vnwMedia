@@ -63,26 +63,26 @@ function socialMonthRanges({earliest,latest}){
 }
 
 function renderSocialDates(meta){
- const format=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
- const period=({start,end})=>esc(format.formatRange(new Date(start),new Date(end)));
+ const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+ const yearFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+ const sameYear=[meta.current.start,meta.current.end,meta.previous.start,meta.previous.end].every(date=>date.slice(0,4)===meta.current.start.slice(0,4));
+ const period=({start,end})=>esc((sameYear?dateFormat:yearFormat).formatRange(new Date(start),new Date(end)));
  const dateInput=(name,label,value)=>`<label style="display:grid;gap:4px;font-size:11px">${label}<input name="${name}" type="date" min="${esc(meta.earliest)}" max="${esc(meta.latest)}" value="${esc(value)}" required></label>`;
  const months=socialMonthRanges(meta),current=`${meta.current.start}/${meta.current.end}`;
  const selected=months.some(month=>month.value===current)?current:'';
- return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 14px;margin-bottom:16px;padding:10px 16px">
-  <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600">Month
-   <select id="meta-month" data-selected="${esc(selected)}" style="margin:0">${months.map(({label,value,disabled})=>`<option value="${esc(value)}"${value===selected?' selected':''}${disabled?' disabled':''}>${esc(label)}${disabled?' · No complete days':''}</option>`).join('')}<option value=""${selected?'':' selected'}>Custom dates</option></select>
-  </label>
-  <details id="meta-date-editor" style="flex:1;min-width:min(100%,360px);padding-top:6px">
-  <summary style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;cursor:pointer">
-   <span><strong>${period(meta.current)}</strong> <span class="fine">vs. ${period(meta.previous)} · ${esc(meta.comparison)}</span></span>
-   <span style="font-weight:600;color:#006c91">Change dates <span aria-hidden="true">▾</span></span>
-  </summary>
-  <form id="meta-date-range" style="display:flex;align-items:end;flex-wrap:wrap;gap:8px 12px;margin-top:12px">
+ return `<div class="card" style="position:relative;display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:16px;padding:6px 10px;font-size:12px">
+  <select id="meta-month" aria-label="Month" data-selected="${esc(selected)}" style="margin:0;width:9rem;max-width:100%;padding:4px 6px">${months.map(({label,value,disabled})=>`<option value="${esc(value)}"${value===selected?' selected':''}${disabled?' disabled':''}>${esc(label)}${disabled?' · No complete days':''}</option>`).join('')}<option value=""${selected?'':' selected'}>Custom dates</option></select>
+  <span><strong>${period(meta.current)}</strong> <span title="${esc(meta.comparison)}">vs. ${period(meta.previous)}${sameYear?`, ${esc(meta.current.start.slice(0,4))}`:''}</span></span>
+  <details id="meta-date-editor">
+  <summary style="display:block;cursor:pointer;font-weight:600;color:#006c91">Change dates <span aria-hidden="true">▾</span></summary>
+  <div class="card" style="position:absolute;inset-inline-start:0;top:calc(100% + 6px);z-index:5;width:min(25rem,calc(100vw - 36px));padding:12px;box-shadow:0 6px 20px #0002">
+  <form id="meta-date-range" style="display:flex;align-items:end;flex-wrap:wrap;gap:8px">
    ${dateInput('start','Start date',meta.current.start)}${dateInput('end','End date',meta.current.end)}
    <button class="pill pill-blue" type="submit">Apply dates</button><button class="pill pill-outline" id="meta-date-reset" type="button">Reset dates</button>
    <span id="meta-date-message" role="status"></span>
   </form>
   <p class="fine" style="margin-top:8px">Select up to 30 complete days. Some older metrics may be unavailable from Meta.</p>
+  </div>
   </details>
  </div>`;
 }
