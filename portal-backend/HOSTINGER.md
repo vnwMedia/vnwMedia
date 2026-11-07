@@ -1,0 +1,38 @@
+# Hostinger deployment
+
+This portal is a separate Hostinger Web App. Do not edit the main website, its files, DNS, WordPress, domain bindings, or configuration. Initial deployment uses the dedicated temporary domain assigned during Hostinger onboarding. Upload the standalone ZIP; no GitHub deployment connection is required.
+
+## Runtime
+
+Express server, MySQL persistence and the same tested per-client authorization/reporting core. `server.mjs` bridges Node requests to the existing core and serves only approved static assets. `mysql.mjs` translates the fixed SQL vocabulary to MySQL, using transactions and row locks for OAuth state consumption, first-login identity binding and rate counters. It does not execute arbitrary user-supplied SQL.
+
+## Packaging
+
+From repository root, run `node portal-backend/package-hostinger.mjs`. Zip the contents of `portal-backend/hostinger-release/`, not its enclosing folder. The bundle includes the secure frontend, server modules, locked npm dependencies and MySQL schema. It excludes secrets, local admin provisioning, tests, Git metadata and the main website source. Hostinger settings: Express; Node 22 or 24; package manager npm; build `npm run build`; start `npm start`; entrypoint `app.mjs`; root `./`.
+
+## Private environment configuration
+
+- `PORTAL_ORIGIN`: exact temporary HTTPS origin, with no trailing slash.
+- `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`: a new portal-only database and restricted database user. Never reuse the WordPress database.
+- `AUTO_MIGRATE=true`: initializes missing portal tables on start. No main website tables are accessed. DDL is idempotent; if no administrator exists, `INITIAL_ADMIN_EMAIL` is provisioned for first login.
+- `INITIAL_ADMIN_EMAIL`: the administrator's Google account email, configured privately. Remove after initial provisioning. The application does not re-enable existing administrators on each restart.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: credentials for this portal's Google Web OAuth client.
+- `TOKEN_ENCRYPTION_KEY`: 32 random bytes encoded as base64, private to this portal.
+
+The application starts in a setup-required state when these are incomplete. It does not allow login, data access, auto-register users or display fake reports. Never publish the database password, secret key or refresh tokens. Credential creation and Google consent must be completed through the user's authorized private setup steps.
+
+## Google setup
+
+Register the exact callback `PORTAL_ORIGIN/auth/google/callback` for a dedicated portal OAuth client; enable Analytics Data API. Do not alter credentials or redirect URLs used by other applications. Consent screen branding and external verification must meet Google's requirements. Authorize the agency Google account separately within each workspace, then validate and save that client's numeric GA4 property ID.
+
+## Operations
+
+The server performs opportunistic hourly cleanup on incoming requests; no always-running background worker is required. Before trusted-proxy configuration is established, anonymous OAuth requests share a rate-limit bucket instead of trusting spoofable forwarded IP headers. Invited users have separate authenticated rate buckets. Consider per-IP proxy-aware limiting once Hostinger proxy trust is documented. Configure account/database backups and verify restore before onboarding real clients. Runtime logs deliberately omit request URLs and secrets.
+
+## Verification status
+
+22 local tests cover existing tenant boundaries, identity/token handling, MySQL adapter transaction behavior and the Node HTTP bridge. Google responses are simulated; adapter tests use a fake MySQL connection. A real Hostinger MySQL round trip and real Google authorization must still be verified after private environment setup. Deploying the login shell alone does not activate secure client access or real reports.
+
+## Deployment checkpoint — November 6, 2026
+
+Uploaded directly as a separate Web App at `https://aquamarine-sardine-230177.hostingersite.com/client-login/`. Express with Node 22 and entry `app.mjs`. The temporary domain and portal origin are the only host settings configured so far. The first deployment exposed Hostinger's import-based entrypoint requirement; the corrected entrypoint starts unconditionally. The corrected page and `/api/config` both return HTTP 200; config reports `configured:false` as intended. No database or Google credential is configured yet. No live client access exists. Main website files, DNS, domain bindings, WordPress settings and existing databases have not been changed. Source checkpoint remains on a separate local branch to avoid changing the main website deployment.

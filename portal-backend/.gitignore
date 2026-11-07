@@ -5,3 +5,5 @@ public/
 .env*
 !.env.example
 *.local.sql
+hostinger-release/
+hostinger-portal.zip

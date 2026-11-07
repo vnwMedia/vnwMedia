@@ -1,5 +1,7 @@
 # VNW Media secure portal foundation
 
+Hostinger is now the deployment target. See [Hostinger setup](HOSTINGER.md) for the separate app, MySQL persistence, private environment variables and activation instructions. The original Cloudflare template below remains a prior implementation reference; it is not used by the Hostinger upload.
+
 Status: source code and tests only. The GitHub Pages website remains an explicitly labeled design demo. No live client account, hosted database, Google authorization, or real Analytics data has been activated. Do not point clients at the demo as a production login.
 
 ## Implemented
