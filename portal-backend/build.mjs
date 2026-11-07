@@ -6,7 +6,7 @@ rmSync(output,{recursive:true,force:true});mkdirSync(join(output,'client-login')
 let html=readFileSync(join(root,'client-login.html'),'utf8').replace('data-portal-mode="demo"','data-portal-mode="secure"');
 html=html.replace(/<link rel="canonical"[^>]+>/,'').replace(/<script defer src="site-clean-urls[^>]+><\/script>/,'').replace('<head>','<head><base href="/">');
 html=html.replace('href="index.html"','href="https://vnwmedia.net/"').replace('href="contact.html"','href="https://vnwmedia.net/contact/"');
-html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-ads-1');
+html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-ads-2');
 writeFileSync(join(output,'client-login/index.html'),html);
 for(const file of ['client-portal.css','client-portal.js','site-buttons.css','site-buttons.js','assets/vnw-media-logo-646.webp','assets/vnwMedia-LogoBlk.png','assets/fonts/inter-latin.woff2','assets/fonts/fraunces-latin.woff2'])copyFileSync(join(root,file),join(output,file));
 let portalJS=readFileSync(join(root,'client-portal.js'),'utf8');
