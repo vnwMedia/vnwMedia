@@ -210,7 +210,7 @@ async function route(req,env) {
   }
   if(action==='search-property'&&req.method==='POST') {
    const input=await body(req),site=String(input.siteUrl||'');
-   if(site.length>512||!(/^[a-z]+:/.test(site))||!(/^(https?:\/\/[^\s]+\/|sc-domain:[a-z0-9.-]+)$/.test(site)))fail(400,'invalid_site');
+   if(site.length>512||!(/^(https?:\/\/[^\s]+\/|sc-domain:[a-z0-9.-]+)$/.test(site)))fail(400,'invalid_site');
    const row=await env.DB.prepare('SELECT * FROM search_connections WHERE workspace_id=?').bind(id).first();if(!row)fail(409,'search_not_connected');
    const token=await searchRequest(env,row);const sites=await token('https://www.googleapis.com/webmasters/v3/sites');
    if(!sites.siteEntry?.some(x=>x.siteUrl===site&&x.permissionLevel!=='siteUnverifiedUser'))fail(409,'search_access_denied');

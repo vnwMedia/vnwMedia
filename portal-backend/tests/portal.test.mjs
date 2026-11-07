@@ -73,6 +73,10 @@ test('Search Console enforces tenant and admin boundaries, fixed site assignment
  mockGoogle(async url=>url.endsWith('/token')?Response.json({access_token:'search-access'}):Response.json({siteEntry:[]}));
  assert.equal((await worker.fetch(request('/api/workspaces/alpha/search-property','admin','POST',{siteUrl:'https://other.example/'}),env)).status,409);
  assert.equal(env.DB.sql.prepare('SELECT site_url FROM search_connections').get().site_url,'https://alpha.example/');
+ const domain='sc-domain:alpha.example';
+ mockGoogle(async url=>url.endsWith('/token')?Response.json({access_token:'search-access'}):Response.json({siteEntry:[{siteUrl:domain,permissionLevel:'siteOwner'}]}));
+ assert.equal((await worker.fetch(request('/api/workspaces/alpha/search-property','admin','POST',{siteUrl:domain}),env)).status,200);
+ assert.equal(env.DB.sql.prepare('SELECT site_url FROM search_connections').get().site_url,domain);
  }finally{globalThis.fetch=originalFetch;}
 });
 test('Search Console OAuth requests readonly scope and agency account hint',async()=>{const env=await setup();const result=await worker.fetch(request('/api/workspaces/alpha/search-authorize','admin','POST',{}),env);assert.equal(result.status,200);const url=new URL((await result.json()).url);assert(url.searchParams.get('scope').includes('webmasters.readonly'));assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');assert(!url.searchParams.get('scope').includes('analytics'));});
