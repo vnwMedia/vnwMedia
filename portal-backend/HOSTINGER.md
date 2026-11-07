@@ -48,3 +48,8 @@ At this checkpoint the database password still needs to be entered directly into
 ## Database activation checkpoint
 
 The user entered the database password directly into Hostinger; it was not shared in chat or added to source files. After applying the private environment settings, the standalone portal's `/api/config` returned `{"mode":"secure","configured":true}`. The server sets its database binding only after the configured MySQL migration succeeds, so the schema initialization path completed. The live portal now offers Google sign-in instead of setup-required mode. Testing reached Google's account chooser and password screen for the requested administrator, who was signed out in Safari. User authentication and the subsequent authorized GA4 report fetch remain pending; the signed-in agency account was not substituted as administrator. Temporary secret import files were removed after the Hostinger settings were saved.
+
+
+### Live pilot activated — November 6, 2026
+
+Administrator Google sign-in succeeded. Created the separate `vnwmedia.com` workspace, completed read-only Analytics authorization using `vnwmedia.seo@gmail.com`, and validated/assigned GA4 property `322539912`. Live dashboard visibly returned 948 sessions, 731 active users, 36.5% engagement, and 0 key events for October 7–November 5, 2026. Daily traffic, channel donut/table, and hourly heatmap rendered from GA4. Google app remains in Testing; broader client rollout and production verification remain pending. Search Console, Ads, and Business Profile are not connected. No main website, DNS, tracking, or WordPress settings changed.
