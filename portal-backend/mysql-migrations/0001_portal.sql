@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS tiktok_connections (
  lease_until BIGINT NOT NULL DEFAULT 0,
  FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tiktok_snapshots (
+ workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ day CHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ counters MEDIUMTEXT NOT NULL,
+ PRIMARY KEY(workspace_id,day),
+ FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS analytics_connections (
  workspace_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
  property_id VARCHAR(15) CHARACTER SET ascii COLLATE ascii_bin,

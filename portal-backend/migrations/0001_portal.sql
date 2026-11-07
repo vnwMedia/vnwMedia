@@ -67,3 +67,5 @@ CREATE TABLE IF NOT EXISTS drive_report_files (
  workspace_id VARCHAR(36) NOT NULL, file_id VARCHAR(128) NOT NULL, modified_time VARCHAR(64) NOT NULL,
  PRIMARY KEY(workspace_id,file_id)
 );
+
+CREATE TABLE IF NOT EXISTS tiktok_snapshots(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,day TEXT NOT NULL,counters TEXT NOT NULL,PRIMARY KEY(workspace_id,day));

@@ -1,7 +1,7 @@
 async function renderSocial(seq){
  const range=state.metaRange;
  const query=range?.workspace===state.workspace.id?`?${new URLSearchParams({start:range.start,end:range.end})}`:'';
- const {channels,meta,tiktok,tiktokCanConnect}=await api('/api/workspaces/'+state.workspace.id+'/social'+query);
+ const {channels,meta,tiktok,tiktokHistory,tiktokCanConnect}=await api('/api/workspaces/'+state.workspace.id+'/social'+query);
  if(seq!==state.sequence)return;
  const platforms={
   facebook:['Facebook','Page views, followers and recent post shares.'],
@@ -14,7 +14,7 @@ async function renderSocial(seq){
  $('#report').innerHTML=(meta?.current?renderSocialDates(meta):'')+'<div class="connection-grid">'+(keys.length?keys:['youtube','tiktok']).map(key=>{
   const [name,description]=platforms[key];
   const url=channels[key];
-  if(key==='tiktok'&&(tiktok||tiktokCanConnect))return renderTiktokCard(tiktok,tiktokCanConnect,url);
+  if(key==='tiktok'&&(tiktok||tiktokCanConnect))return renderTiktokCard(tiktok,tiktokCanConnect,url,tiktokHistory);
   const report=meta?.[key],unavailable=meta&&Object.hasOwn(meta,key)&&!report;
   const status=unavailable?'Meta could not return this report. Check the portal’s reporting access.':url?'Channel identified. Reporting authorization is pending.':'No channel assigned to this workspace.';
   const badge=report?'LIVE DATA':unavailable?'UNAVAILABLE':url?'AUTHORIZATION PENDING':'NOT CONNECTED';
@@ -55,7 +55,7 @@ async function renderSocial(seq){
  $('#notice').textContent='Private workspace · '+state.workspace.name+' · Social media';
 }
 
-function renderTiktokCard(report,canConnect,url){
+function renderTiktokCard(report,canConnect,url,history){
  const live=Array.isArray(report?.videos);
  const callback=new URLSearchParams(location.search).get('tiktok');
  const outcomes={'wrong-account':'TikTok authorized a different account. Sign in as @vnwmedia and try again.',permissions:'Approve all three reporting permissions to connect.',cancelled:'TikTok authorization was cancelled.',failed:'TikTok authorization could not be completed.',
@@ -74,11 +74,54 @@ function renderTiktokCard(report,canConnect,url){
   const title=esc(video.title);
   return `<tr><td>${video.url?`<a href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${video.date||'—'}</td><td class="number">${count(video.views)}</td><td class="number">${count(video.likes)}</td><td class="number">${count(video.comments)}</td><td class="number">${count(video.shares)}</td></tr>`;
  }).join('');
- return `<article class="card${live?' social-meta-card tiktok-report-card':''}">${cardHead('TikTok','Public video views, likes, comments and shares.',live?'LIVE DATA':'AUTHORIZATION PENDING')}
+ return `<article class="card${live||history?.firstSnapshot?' social-meta-card tiktok-report-card':''}">${cardHead('TikTok','Public video views, likes, comments and shares.',live?'LIVE DATA':'AUTHORIZATION PENDING')}
   <p id="tiktok-status" role="status">${esc(error|| (live?`@vnwmedia · Updated ${new Date(report.fetchedAt).toLocaleString()}`:'Authorize @vnwmedia to load video reporting.'))}</p>
   ${canConnect?`<button id="tiktok-connect" class="pill ${live?'pill-outline':'pill-blue'}" type="button">${live?'Reconnect TikTok':'Authorize TikTok'}</button>`:''}
+  ${history?renderTiktokHistory(history):''}
   ${live?`<p>Lifetime totals for the latest ${videos.length} public videos returned by TikTok (up to 20). The Meta date filter applies to Facebook and Instagram.</p>${renderTiktokCharts(videos)}<details><summary>View all reported videos</summary><div class="table-wrap"><table><thead><tr><th>Video</th><th>Published</th><th class="number">Views</th><th class="number">Likes</th><th class="number">Comments</th><th class="number">Shares</th></tr></thead><tbody>${rows||'<tr><td colspan="6">TikTok returned no public videos.</td></tr>'}</tbody></table></div></details>`:''}
   <p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open TikTok channel ↗</a></p></article>`;
+}
+
+function renderTiktokHistory(history){
+ const metrics=[['views','Views'],['likes','Likes'],['comments','Comments'],['shares','Shares']];
+ const engagement=row=>metrics.slice(1).every(([key])=>Number.isFinite(row[key]))?row.likes+row.comments+row.shares:null;
+ const rows=history.daily.filter(row=>row.day>history.firstSnapshot&&row.day<=history.lastSnapshot).slice(-30);
+ const number=value=>Number.isFinite(value)?fmt(value):'—';
+ const signed=value=>value>0?'+'+fmt(value):fmt(value);
+ const totals=metrics.map(([key,label])=>{
+  const selected=history.current[key],prior=history.prior[key];
+  const comparable=selected.days===history.current.days&&prior.days===history.prior.days;
+  return `<tr><th scope="row">${label}</th><td class="number">${number(selected.total)} <small>(${selected.days}/${history.current.days} days)</small></td><td class="number">${number(prior.total)} <small>(${prior.days}/${history.prior.days} days)</small></td><td class="number">${comparable?signed(selected.total-prior.total):'—'}</td></tr>`;
+ });
+ const period=({start,end})=>`${start} to ${end}`;
+ return `<section class="tiktok-history"><h3>TikTok trends over time</h3>
+ <p>${history.lastSnapshot?`Latest reading: ${history.lastSnapshot} (Eastern time).`:'Waiting for the first daily reading.'} Changes begin after two consecutive readings.</p>
+ <p>Daily values are net changes between readings for videos present in both. Missing days or counts stay blank. These figures cover recent public videos returned by TikTok.</p>
+ ${rows.length?`<div class="tiktok-charts">
+  <section><h3>Daily views</h3>${renderTiktokDailyLine(rows,row=>row.views,'Daily net change in views')}</section>
+  <section><h3>Daily engagement</h3><p>Likes, comments and shares combined.</p>${renderTiktokDailyLine(rows,engagement,'Daily net change in likes, comments and shares')}</section>
+ </div><details><summary>View daily values</summary><div class="table-wrap"><table><thead><tr><th>Date</th>${metrics.map(([,label])=>`<th class="number">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr><td>${row.day}</td>${metrics.map(([key])=>`<td class="number">${number(row[key])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`:''}
+ <h4>Month-to-date comparison</h4>
+ <p>Matching days of each month. Change appears when both periods have a reading for every day.</p>
+ <div class="table-wrap"><table><thead><tr><th>Metric</th><th class="number">${period(history.current)}</th><th class="number">${period(history.prior)}</th><th class="number">Change</th></tr></thead><tbody>${totals.join('')}</tbody></table></div>
+ </section>`;
+}
+
+function renderTiktokDailyLine(rows,metric,label){
+ const values=rows.map(metric);
+ const available=values.filter(Number.isFinite);
+ if(!available.length)return '<p>Waiting for comparable readings.</p>';
+ const low=Math.min(0,...available),high=Math.max(1,...available),left=45,right=440,top=12,bottom=118;
+ const y=value=>bottom-(value-low)/(high-low)*(bottom-top);
+ const x=index=>rows.length===1?(left+right)/2:left+index*(right-left)/(rows.length-1);
+ const marks=values.map((value,index)=>{
+  if(!Number.isFinite(value))return '';
+  const previous=values[index-1];
+  return `${Number.isFinite(previous)?`<line class="chart-line" x1="${x(index-1)}" y1="${y(previous)}" x2="${x(index)}" y2="${y(value)}"/>`:''}<circle cx="${x(index)}" cy="${y(value)}" r="3" fill="var(--blue)"><title>${rows[index].day} · ${fmt(value)}</title></circle>`;
+ });
+ return `<svg class="chart" viewBox="0 0 452 145" role="img" aria-label="${label}. Exact counts are in the daily values table.">
+ ${[...new Set([low,0,high])].map(value=>`<line class="chart-grid" x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}"/><text x="0" y="${y(value)+3}">${fmt(value)}</text>`).join('')}
+ ${marks.join('')}<text x="${left}" y="138">${rows[0].day}</text>${rows.length>1?`<text text-anchor="end" x="${right}" y="138">${rows.at(-1).day}</text>`:''}</svg>`;
 }
 
 function tiktokVideoDate(timestamp){

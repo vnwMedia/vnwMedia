@@ -31,7 +31,7 @@ export class MySQLDatabase {
   if(query.startsWith('INSERT INTO keyword_ranking_months')) {
    query='INSERT INTO keyword_ranking_months(workspace_id,month,snapshot) VALUES(?,?,?) ON DUPLICATE KEY UPDATE snapshot=VALUES(snapshot)';
   }
-  query=query.replace('INSERT OR IGNORE INTO memberships','INSERT IGNORE INTO memberships');
+  query=query.replace(/^INSERT OR IGNORE INTO (memberships|tiktok_snapshots)\b/,'INSERT IGNORE INTO $1');
   const [result]=await (connection||this.pool).execute(query,args);
   return Array.isArray(result)?{rows:result,meta:{}}:{rows:[],meta:{changes:result.affectedRows}};
  }

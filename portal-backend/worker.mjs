@@ -1,3 +1,4 @@
+import {captureTiktokDay,getTiktokHistory} from './tiktok-history.mjs';
 import {DRIVE_SCOPE,syncDrive,syncDueDrive,verifyDriveSource} from './drive-reports.mjs';
 import { parseRankings } from './keyword-rankings.mjs';
 import {now,fail,random,hash,cookie,setCookie,sameOrigin,session,admin,workspaceAccess,encrypt,body,limit,audit} from './security.mjs';
@@ -154,7 +155,10 @@ async function route(req,env) {
   }
   if(path==='/auth/google/callback'&&req.method==='GET') return callback(req,env,url);
   if(path===tiktokCallbackPath&&req.method==='GET') return tiktokCallback(req,env,url);
-  if(path==='/api/scheduled/drive'&&req.method==='GET') {await syncDueDrive(env);return json({ok:true});}
+  if(path==='/api/scheduled/drive'&&req.method==='GET') {
+   await Promise.all([syncDueDrive(env),captureTiktokDay(env,agencyWorkspaceId).catch(()=>console.error('TikTok daily snapshot failed.'))]);
+   return json({ok:true});
+  }
   const user=await session(req,env);
   if(path==='/api/session'&&req.method==='GET') {
    const result=await env.DB.prepare('SELECT w.id,w.name FROM workspaces w WHERE ?=1 OR EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=w.id AND m.user_id=?) ORDER BY w.name').bind(user.is_admin,user.id).all();
@@ -184,7 +188,14 @@ async function route(req,env) {
     env.META_VNW_PAGE_TOKEN&&env.META_GRAPH_VERSION?getMetaReport(env,url.searchParams.get('start'),url.searchParams.get('end')):null,
     tiktokConfigured(env)?getTiktokReport(env,id).catch(error=>({error:error.code==='tiktok_reconnect_required'?'reconnect':'unavailable'})):null
    ]);
-   return json({channels,meta,tiktok,tiktokCanConnect:tiktokConfigured(env)&&user.is_admin===1});
+   let tiktokHistory=null;
+   if(tiktokConfigured(env)){
+    try{
+     if(tiktok?.videos?.length)await captureTiktokDay(env,id,tiktok);
+     tiktokHistory=await getTiktokHistory(env,id);
+    }catch{console.error('TikTok history unavailable.');}
+   }
+   return json({channels,meta,tiktok,tiktokHistory,tiktokCanConnect:tiktokConfigured(env)&&user.is_admin===1});
   }
   if(action==='keyword-rankings'&&req.method==='GET') {
    const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit'});
