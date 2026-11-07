@@ -25,21 +25,7 @@ async function renderOverview(seq){
    }},
   {key:'business',title:'Business Profile',source:'Google Business Profile',icon:'⌖',status:'Not connected',
    message:'Local visibility, calls, website clicks, and direction requests.'},
-  {key:'social',title:'Social media',source:'Connected social channels',icon:'▷',path:'social',summary:data=>{
-   const metrics=[];
-   const facebook=data.meta?.facebook,instagram=data.meta?.instagram;
-   if(facebook)metrics.push(['Facebook followers',count(facebook.followers)]);
-   if(instagram)metrics.push(['Instagram followers',count(instagram.followers)]);
-   if(Array.isArray(data.tiktok?.videos)){
-    const views=data.tiktok.videos.map(video=>video.views).filter(Number.isFinite);
-    const interactions=data.tiktok.videos.flatMap(video=>[video.likes,video.comments,video.shares]).filter(Number.isFinite);
-    metrics.push(['TikTok video views',views.length?fmt(views.reduce((sum,value)=>sum+value,0)):'—'],
-     ['TikTok interactions',interactions.length?fmt(interactions.reduce((sum,value)=>sum+value,0)):'—']);
-   }
-   if(metrics.length)return {period:'Current Meta followers · Recent TikTok lifetime totals',metrics,visual:overviewSocialVisual(data.meta)};
-   if(data.meta||data.tiktok?.error)return {status:'Unavailable',message:'Social metrics could not be loaded. Open the report for details.'};
-   return {status:'Not connected',message:'No live social metrics are available for this workspace yet.'};
-  }}
+  {key:'social',title:'Social media',source:'Connected social channels',icon:'▷',path:'social',summary:overviewSocialSummary}
  ];
  const statuses=new Map(cards.map(card=>[card.key,card.path?{status:'Loading',message:'Fetching report…'}:card]));
  $('#notice').hidden=true;
@@ -128,6 +114,37 @@ function overviewTrend(label,rows,change=''){
   </svg>`};
 }
 
+function overviewSocialSummary({meta,tiktok,youtube}){
+ const sum=values=>{
+  const numbers=values.filter(Number.isFinite);
+  return numbers.length?numbers.reduce((total,value)=>total+value,0):null;
+ };
+ const tiktokVideos=tiktok?.videos;
+ const platforms=[
+  {name:'Facebook',metrics:meta?.facebook&&[['Facebook followers',meta.facebook.followers]]},
+  {name:'Instagram',metrics:meta?.instagram&&[['Instagram followers',meta.instagram.followers]]},
+  {name:'TikTok',metrics:Array.isArray(tiktokVideos)&&[
+   ['TikTok views · lifetime',sum(tiktokVideos.map(video=>video.views))],
+   ['TikTok interactions · lifetime',sum(tiktokVideos.flatMap(video=>[video.likes,video.comments,video.shares]))]
+  ]},
+  {name:'YouTube',metrics:youtube?.totals&&[
+   ['YouTube views · 30 days',youtube.totals.views],
+   ['YouTube watch time · 30 days',youtube.totals.estimatedMinutesWatched,' min']
+  ]}
+ ].filter(platform=>platform.metrics);
+ if(platforms.length){
+  const metrics=platforms.flatMap(platform=>platform.metrics.map(([label,value,unit=''])=>
+   [label,Number.isFinite(value)?fmt(value)+unit:'—']));
+  const youtubeTrend=youtube?.daily?.length
+   ?overviewTrend('Daily YouTube views',youtube.daily.map(row=>[row.dimensions[0],row.value])):null;
+  const period=Array.isArray(tiktokVideos)?'TikTok totals cover recent videos. Open the report for platform dates.':'Open the report for platform dates and details.';
+  return {source:platforms.map(platform=>platform.name).join(' · '),period,
+   metrics,visual:overviewSocialVisual(meta)||youtubeTrend||{label:'Engagement comparison',detail:'Two comparable periods are needed'}};
+ }
+ if(meta||tiktok?.error||youtube?.error)return {status:'Unavailable',message:'Social metrics could not be loaded. Open the report for details.'};
+ return {status:'Not connected',message:'No live social metrics are available for this workspace yet.'};
+}
+
 function overviewSocialVisual(meta){
  for(const [channel,name] of [['instagram','Instagram interactions'],['facebook','Facebook engagements']]){
   const current=meta?.[channel]?.selected?.engagement,prior=meta?.[channel]?.prior?.engagement;
@@ -139,7 +156,6 @@ function overviewSocialVisual(meta){
     `<div><span>${dates.formatRange(new Date(range.start),new Date(range.end))}</span><span class="bar-track" aria-hidden="true"><i style="width:${value/max*100}%"></i></span><strong>${fmt(value)}</strong></div>`
    ).join('')}</div>`};
  }
- return {label:'Engagement comparison',detail:'Two comparable periods are needed'};
 }
 
 function overviewCard(card,result){
@@ -150,7 +166,7 @@ function overviewCard(card,result){
   <div class="connection-icon" aria-hidden="true">${card.icon}</div><h2>${card.title}</h2>
   <span class="status${result.metrics?' connected':''}">${esc(result.status||'Live data')}</span>
  </div>
- <p>${card.source}</p>
+ <p>${esc(result.source||card.source)}</p>
  </header>
  <div class="overview-card-body" aria-live="polite">
  <div class="overview-card-visual${visual?.graphic?'':' is-empty'}">
