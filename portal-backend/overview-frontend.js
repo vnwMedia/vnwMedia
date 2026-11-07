@@ -30,7 +30,7 @@ async function renderOverview(seq){
     metrics.push(['TikTok video views',views.length?fmt(views.reduce((sum,value)=>sum+value,0)):'—'],
      ['TikTok interactions',interactions.length?fmt(interactions.reduce((sum,value)=>sum+value,0)):'—']);
    }
-   if(metrics.length)return {period:'Current Meta followers and lifetime totals for recent TikTok videos.',metrics};
+   if(metrics.length)return {period:'Current Meta followers · Recent TikTok lifetime totals',metrics};
    if(data.meta||data.tiktok?.error)return {status:'Unavailable',message:'Social metrics could not be loaded. Open the report for details.'};
    return {status:'Not connected',message:'No live social metrics are available for this workspace yet.'};
   }}
@@ -94,9 +94,12 @@ function overviewTraffic(result){
 }
 
 function overviewCard(card,result){
- return `<div class="card-head"><div><div class="connection-icon" aria-hidden="true">${card.icon}</div><h2>${card.title}</h2><p>${card.source}</p></div><span class="status${result.metrics?' connected':''}">${esc(result.status||'Live data')}</span></div>
+ return `<header class="overview-card-heading">
+ <div class="overview-card-top"><div class="connection-icon" aria-hidden="true">${card.icon}</div><span class="status${result.metrics?' connected':''}">${esc(result.status||'Live data')}</span></div>
+ <h2>${card.title}</h2><p>${card.source}</p>
+ </header>
  <div class="overview-card-body" aria-live="polite">${result.metrics?`<p>${esc(result.period)}</p><dl>${result.metrics.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:`<p>${esc(result.message)}</p>`}</div>
- <button type="button" class="pill pill-outline" data-overview-open="${card.key}">Open ${card.title} <span aria-hidden="true">↗</span></button>`;
+ <button type="button" class="pill pill-outline" data-overview-open="${card.key}" aria-label="Open ${card.title} report">Open report <span aria-hidden="true">↗</span></button>`;
 }
 
 $('#report').addEventListener('click',event=>{
