@@ -49,13 +49,13 @@ export function adsMonthDates(month,timeZone,date=new Date()){
 export async function getAdsCalls(read,customerId,dateRange){
  if(dateRange.endDate<dateRange.startDate)return [];
  const next=new Date(dateRange.endDate+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);
- const rows=await read(customerId,`SELECT call_view.resource_name, call_view.start_call_date_time, call_view.end_call_date_time, call_view.call_duration_seconds, call_view.call_status, call_view.caller_country_code, call_view.caller_area_code, call_view.type, call_view.call_tracking_display_location FROM call_view WHERE call_view.start_call_date_time >= '${dateRange.startDate} 00:00:00' AND call_view.start_call_date_time < '${next.toISOString().slice(0,10)} 00:00:00' ORDER BY call_view.start_call_date_time DESC`);
- return rows.filter(r=>r.callView).map(({callView:c})=>({id:c.resourceName,start:c.startCallDateTime,end:c.endCallDateTime,durationSeconds:Number(c.callDurationSeconds||0),status:c.callStatus,countryCode:c.callerCountryCode||null,areaCode:c.callerAreaCode||null,type:c.type,displayLocation:c.callTrackingDisplayLocation}));
+ const rows=await read(customerId,`SELECT call_view.resource_name, campaign.name, call_view.start_call_date_time, call_view.end_call_date_time, call_view.call_duration_seconds, call_view.call_status, call_view.caller_country_code, call_view.caller_area_code, call_view.type, call_view.call_tracking_display_location FROM call_view WHERE call_view.start_call_date_time >= '${dateRange.startDate} 00:00:00' AND call_view.start_call_date_time < '${next.toISOString().slice(0,10)} 00:00:00' ORDER BY call_view.start_call_date_time DESC`);
+ return rows.filter(r=>r.callView).map(({callView:c,campaign})=>({id:c.resourceName,campaign:campaign?.name||null,start:c.startCallDateTime,end:c.endCallDateTime,durationSeconds:Number(c.callDurationSeconds||0),status:c.callStatus,countryCode:c.callerCountryCode||null,areaCode:c.callerAreaCode||null,type:c.type,displayLocation:c.callTrackingDisplayLocation}));
 }
 export async function getAdsReport(env,row,days,month=null,summary=false){
  const read=await adsReader(env,row),customer=await adsCustomer(read,row.customer_id),dateRange=month?adsMonthDates(month,customer.timeZone):adsDates(days,customer.timeZone),where=`segments.date BETWEEN '${dateRange.startDate}' AND '${dateRange.endDate}'`;
  const hasDays=dateRange.endDate>=dateRange.startDate;
- const prior=summary&&hasDays?precedingDateRange(dateRange):null;
+ const prior=hasDays?precedingDateRange(dateRange):null;
  const dailyWhere=prior?`segments.date BETWEEN '${prior.startDate}' AND '${dateRange.endDate}'`:where;
  const dailyRows=()=>read(row.customer_id,`SELECT segments.date, ${fields} FROM customer WHERE ${dailyWhere} ORDER BY segments.date`);
  const [campaigns,rows]=!hasDays?[[],[]]:await Promise.all([
@@ -63,13 +63,11 @@ export async function getAdsReport(env,row,days,month=null,summary=false){
   dailyRows()
  ]);
  const daily=prior?rows.filter(r=>r.segments.date>=dateRange.startDate):rows;
- const sum=daily.reduce((a,r)=>{for(const k of ['impressions','clicks','costMicros','conversions','conversionsValue'])a[k]=(a[k]||0)+Number(r.metrics?.[k]||0);return a;},{});
+ const totalsFor=entries=>metrics(entries.reduce((totals,row)=>{for(const key of ['impressions','clicks','costMicros','conversions','conversionsValue'])totals[key]=(totals[key]||0)+Number(row.metrics?.[key]||0);return totals;},{}));
+ const totals=totalsFor(daily),previous=prior?totalsFor(rows.filter(r=>r.segments.date<dateRange.startDate)):null;
  const activity=daily.map(r=>({date:r.segments.date,...metrics(r.metrics)}));
- if(summary){
-  const previousClicks=prior?rows.reduce((total,r)=>r.segments.date<dateRange.startDate?total+Number(r.metrics?.clicks||0):total,0):null;
-  return {dateRange,currency:customer.currencyCode,totals:metrics(sum),daily:activity,previousClicks};
- }
+ if(summary)return {dateRange,currency:customer.currencyCode,totals,daily:activity,previousClicks:previous?.clicks??null};
  let calls=[],callsError=null;
  try{calls=await getAdsCalls(read,row.customer_id,dateRange);}catch(error){callsError=error.code||'ads_unavailable';}
- return {source:'google-ads',calls,callsError,month,callNote:'Google Ads call reporting only. Full caller phone numbers and campaign attribution are not exposed by the call_view API. Country/area codes appear when Google makes them available. Times use the account time zone. Calls are distinct from conversion totals.',customerId:row.customer_id,accountName:customer.descriptiveName,currency:customer.currencyCode,timeZone:customer.timeZone,dateRange,fetchedAt:new Date().toISOString(),totals:metrics(sum),campaigns:campaigns.map(r=>({id:r.campaign.id,name:r.campaign.name,status:r.campaign.status,type:r.campaign.advertisingChannelType,...metrics(r.metrics)})),daily:activity,note:'Selected reporting period in the Google Ads account time zone; the current month ends yesterday. All campaigns with reported activity are included. Conversions can be fractional and can change as attribution completes. Conversion value reflects Google Ads configuration; it is not independently verified revenue.'};
+ return {source:'google-ads',calls,callsError,month,callNote:'Google Ads call reporting only. The reporting API returns caller country and area codes when available. Times use the account time zone. Reported calls and conversions are separate measures.',customerId:row.customer_id,accountName:customer.descriptiveName,currency:customer.currencyCode,timeZone:customer.timeZone,dateRange,fetchedAt:new Date().toISOString(),totals,previous,previousDateRange:prior,campaigns:campaigns.map(r=>({id:r.campaign.id,name:r.campaign.name,status:r.campaign.status,type:r.campaign.advertisingChannelType,...metrics(r.metrics)})),daily:activity,note:'Selected reporting period in the Google Ads account time zone; the current month ends yesterday. All campaigns with reported activity are included. Conversions can be fractional and can change as attribution completes. Conversion value reflects Google Ads configuration; it is not independently verified revenue.'};
 }

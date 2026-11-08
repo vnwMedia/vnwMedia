@@ -6,14 +6,14 @@ rmSync(output,{recursive:true,force:true});mkdirSync(join(output,'client-login')
 let html=readFileSync(join(root,'client-login.html'),'utf8').replace('data-portal-mode="demo"','data-portal-mode="secure"');
 html=html.replace(/<link rel="canonical"[^>]+>/,'').replace(/<script defer src="site-clean-urls[^>]+><\/script>/,'').replace('<head>','<head><base href="/">');
 html=html.replace('href="index.html"','href="https://vnwmedia.net/"').replace('href="contact.html"','href="https://vnwmedia.net/contact/"');
-html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-social-overview-28');
-html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-social-overview-28');
+html=html.replace(/client-portal\.js(?:\?[^\"']*)?/, 'client-portal.js?v=portal-ads-report-29');
+html=html.replace(/client-portal\.css(?:\?[^\"']*)?/, 'client-portal.css?v=portal-ads-report-29');
 html=html.replace('<div class="nav-divider"></div>', '<button data-view="social"><span aria-hidden="true">▷</span> Social media</button><div class="nav-divider"></div>');
 html=html.replace('<span id="footer-status">', '<nav aria-label="Portal information" style="display:flex;gap:1rem;flex-wrap:wrap"><a href="/about/">About the portal</a><a href="/terms-of-service/">Terms of Service</a><a href="/privacy-policy/">Privacy Policy</a></nav><span id="footer-status">');
 writeFileSync(join(output,'client-login/index.html'),html);
 cpSync(join(here,'portal-pages'),output,{recursive:true});
 for(const file of ['client-portal.css','client-portal.js','site-buttons.css','site-buttons.js','assets/vnw-media-logo-646.webp','assets/vnwMedia-LogoBlk.png','assets/fonts/inter-latin.woff2','assets/fonts/fraunces-latin.woff2'])copyFileSync(join(root,file),join(output,file));
-appendFileSync(join(output,'client-portal.css'),'\n'+readFileSync(join(here,'social-report.css'),'utf8')+'\n'+readFileSync(join(here,'overview-report.css'),'utf8'));
+appendFileSync(join(output,'client-portal.css'),'\n'+readFileSync(join(here,'social-report.css'),'utf8')+'\n'+readFileSync(join(here,'overview-report.css'),'utf8')+'\n'+readFileSync(join(here,'ads-report.css'),'utf8'));
 let portalJS=readFileSync(join(root,'client-portal.js'),'utf8');
 portalJS=portalJS.replace("const titles={", "const titles={social:['Social media','See how your channels and content are performing.'],");
 portalJS=portalJS.replaceAll("['connections','admin'].includes(view)","['connections','admin','social'].includes(view)");
