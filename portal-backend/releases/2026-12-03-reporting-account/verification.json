@@ -10,8 +10,13 @@
     "passed": 68,
     "failed": 0
   },
-  "deployment": "submitted; verification pending",
+  "deployment": "Hostinger completed release 163; Current verified in deployment list",
   "savedConnections": "not migrated by deployment; existing grants remain until successful Google authorization",
   "googleVerificationWarning": "must stop per user instruction",
-  "productionStatus": "awaiting Google Cloud sign-in verification"
+  "productionStatus": "In production verified in Google Cloud using vnwmedia.seo@gmail.com",
+  "appVerification": "Branding and requested data access not yet verified; no warning bypass permitted",
+  "nycadscoSearchConsole": "Saved vnwmedia.seo@gmail.com and validated sc-domain:nycadsco.com",
+  "nycadscoAnalytics": "Stopped at unverified-app warning; previous connections untouched",
+  "nycadscoAds": "Existing 8095650627 report works; SEO account authorization awaiting user Touch ID",
+  "githubBackup": "d77d0bfef0315f4fc76b49733253c347ac117295 on backup/portal-seo-account-2026-12-03"
 }
