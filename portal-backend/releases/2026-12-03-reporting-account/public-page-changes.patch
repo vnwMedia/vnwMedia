@@ -1,0 +1,90 @@
+--- a/portal-backend/portal-pages/about/index.html
++++ b/portal-backend/portal-pages/about/index.html
+@@ -12,12 +12,24 @@
+   <main>
+     <img src="/assets/vnwMedia-LogoWhite.png" width="646" height="124" alt="VNW Media">
+     <h1>VNW Media Client Portal</h1>
+-    <p>View your marketing performance in a private workspace. VNW Media clients sign in with their invited Google account and can see reports for the workspaces assigned to them.</p>
+-    <h2>What you can report on</h2>
+-    <p>Available reports depend on your services and connected accounts. They can include website analytics, organic search, Google Ads, and social media performance.</p>
+-    <h2>TikTok reporting</h2>
+-    <p>VNW Media administrators can authorize access to the agency’s TikTok account to review public video views, likes, comments, and shares in the VNW Media workspace.</p>
+-    <p>For help accessing your workspace, email <a href="mailto:contactus@vnwmedia.com">contactus@vnwmedia.com</a>.</p>
++    <p>VNW Media LLC provides private marketing reports for its agency clients through the VNW Media Client Portal. This public page explains the app; no sign-in is needed to read it. Access to client reports requires an invited account and an assigned workspace.</p>
++    <h2>Connected marketing reports</h2>
++    <ul>
++      <li><strong>Google Analytics:</strong> website visits, engagement, traffic sources and key events for the selected property.</li>
++      <li><strong>Google Search Console:</strong> search clicks, impressions, search terms, pages and average position for the selected website.</li>
++      <li><strong>Google Ads:</strong> campaign spending, impressions, clicks, conversions and available call reporting for the selected customer account.</li>
++      <li><strong>Google Business Profile:</strong> profile visibility, website clicks, call clicks and direction requests for the assigned business location.</li>
++      <li><strong>Google Drive:</strong> imports matching monthly SEO ranking workbooks from an administrator-selected report folder into the relevant client workspace.</li>
++      <li><strong>YouTube:</strong> channel and public-video performance, watch time, audience activity and retention for an authorized channel.</li>
++    </ul>
++    <p>Available reports depend on the client's services and connected accounts. Reports show their stated date range and the data available from the source. Google processing delays can affect the latest available day; monthly SEO workbooks are dated snapshots, not real-time rankings.</p>
++    <h2>Why the portal requests Google access</h2>
++    <p>Google sign-in confirms an invited user's identity. Separately, an authorized administrator connects reporting sources so the portal can retrieve reports without asking the client to sign in to each Google service. Reporting connections use ongoing access with automatic renewal when Google permits it. Account owners can revoke access at any time.</p>
++    <p>Analytics, Search Console, Drive and YouTube connections request read-only permissions. Google Ads and Business Profile permissions also allow management, but this portal uses them to read reports; it does not create or edit campaigns, budgets, ads or business listings.</p>
++    <h2>Other connected sources</h2>
++    <p>Where enabled, social reports can also include Facebook, Instagram and TikTok account and public-content performance. Administrators authorize each source separately.</p>
++    <h2>Privacy and support</h2>
++    <p>See our <a href="/privacy-policy/">Privacy Policy</a> for the data accessed, how it is used and stored, and how to request deletion. For help accessing your workspace, email <a href="mailto:contactus@vnwmedia.com">contactus@vnwmedia.com</a>.</p>
+     <nav aria-label="Portal information"><a href="/client-login/">Client sign-in</a><a href="/terms-of-service/">Terms of Service</a><a href="/privacy-policy/">Privacy Policy</a></nav>
+   </main>
+   <script src="/site-buttons.js"></script>
+--- a/portal-backend/portal-pages/privacy-policy/index.html
++++ b/portal-backend/portal-pages/privacy-policy/index.html
+@@ -12,26 +12,34 @@
+   <main>
+     <a href="/about/"><img src="/assets/vnwMedia-LogoWhite.png" width="646" height="124" alt="VNW Media Client Portal"></a>
+     <h1>Portal Privacy Policy</h1>
+-    <p>VNW Media LLC operates the Client Portal to provide authorized users with marketing reports for their assigned workspaces. This policy describes how the portal handles information.</p>
+-
+-    <h2>Sign-in and workspace data</h2>
+-    <p>The portal uses Google sign-in to confirm your identity. It uses your account email, workspace assignments, session cookies, and security records to manage access and protect client reports. Connected sources and uploaded or imported reports provide the marketing data shown in each workspace.</p>
+-
+-    <h2>YouTube reporting</h2>
+-    <p>The portal uses YouTube API Services to verify the channel and display views, watch time, likes, comments and shares counts, subscriber activity, and recent public video details. It reads these reports when requested and shows them only to the authorized agency account. It stores an encrypted connection credential and channel ID to refresh the reports. It does not retain copies of videos or YouTube report results.</p>
+-    <p>Google processes the authorization and reporting requests under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can revoke the reporting grant from the YouTube card or from <a href="https://security.google.com/settings/security/permissions">Google account permissions</a>.</p>
+-
+-    <h2>TikTok reporting</h2>
+-    <p>When an authorized administrator connects TikTok, the portal uses a TikTok account identifier and username to verify the account. It reads public video titles or descriptions, publication dates, links, and counts for views, likes, comments, and shares. It stores encrypted connection credentials to refresh reports. TikTok access is used for reporting and account verification only.</p>
+-
+-    <h2>Access and service providers</h2>
+-    <p>Workspace data is available to authorized workspace users and VNW Media administrators who manage the service. The portal uses Hostinger for hosting and exchanges information with the connected platforms as needed for sign-in, authorization, and reporting.</p>
+-
+-    <h2>Retention and your choices</h2>
+-    <p>The portal keeps account, workspace, connection, and reporting records as needed to operate and protect the service. You can revoke TikTok authorization in TikTok's app permissions and contact VNW Media to request removal of the saved connection or to ask about access, correction, or deletion of your information.</p>
+-
+-    <h2>Privacy contact</h2>
+-    <p>Email <a href="mailto:contactus@vnwmedia.com">contactus@vnwmedia.com</a> with questions or requests about your portal data.</p>
++    <p>Updated December 3, 2026. VNW Media LLC operates the VNW Media Client Portal at clients.vnwmedia.com to provide marketing reports for authorized users and their assigned client workspaces. This policy describes the portal's data access, use, storage and sharing.</p>
++    <h2>Sign-in and access records</h2>
++    <p>Google sign-in provides your Google account identifier, verified email address and identity information to authenticate you. The portal stores account email addresses, workspace assignments, session records and security audit records to control access. It uses necessary session cookies. Email/password access, where enabled, is an alternative portal sign-in method.</p>
++    <h2>Data from Google reporting connections</h2>
++    <p>An authorized administrator connects each reporting source. The portal accesses the following data only for sources and resources configured for the workspace:</p>
++    <ul>
++      <li><strong>Google Analytics:</strong> property identifiers and aggregated website traffic, engagement, key events, traffic channels, landing pages and device reporting.</li>
++      <li><strong>Google Search Console:</strong> website property identifiers and search clicks, impressions, queries, pages, click-through rate and average position.</li>
++      <li><strong>Google Ads:</strong> customer identifiers, campaign reporting, costs, impressions, clicks, conversions and available call-reporting details.</li>
++      <li><strong>Google Business Profile:</strong> account and location identifiers and profile performance, including impressions, website clicks, call clicks and direction requests.</li>
++      <li><strong>Google Drive:</strong> file and folder metadata and matching monthly SEO ranking workbook contents. The Drive read-only permission can access files available to the connected Google account. The importer limits its selection to matching SEO reports in the administrator-selected folder and supported subfolders; it excludes invoice files.</li>
++      <li><strong>YouTube:</strong> channel identifiers and information, public video titles, thumbnails, links and publication dates, and channel/video statistics such as views, watch time, likes, comment and share counts, subscriber activity, traffic sources and audience retention. The portal uses YouTube API Services. It does not download or retain copies of videos.</li>
++    </ul>
++    <h2>How Google data is used</h2>
++    <p>The portal uses Google data to verify the selected account, property, business location or channel; retrieve and display the requested marketing reports; compare reporting periods; and import monthly SEO ranking snapshots into the assigned client workspace. It does not use these connections to create or edit ads, campaigns, budgets, business listings, website content or Drive files.</p>
++    <p>VNW Media Client Portal's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is not sold, used for advertising targeting or used to train generalized artificial intelligence or machine-learning models.</p>
++    <h2>Storage and protection</h2>
++    <p>The portal stores encrypted reporting connection credentials and the selected resource identifiers so it can refresh access and retrieve reports without repeated sign-in. Connections and reports are assigned to client workspaces. Access checks restrict reports to authorized workspace users and agency administrators. The service uses HTTPS for data in transit.</p>
++    <p>Report responses may be cached briefly in server memory. Imported SEO rankings, report-source file identifiers and import status are stored to provide monthly history and avoid duplicate imports. Account, workspace, connection and security records are retained as needed to operate and protect the service. Imported reports remain separate from their source connection; disconnecting a source does not automatically delete imported report history.</p>
++    <h2>Who receives the data</h2>
++    <p>Reports are available to the workspace's authorized users and VNW Media administrators managing the service. Hostinger provides hosting and database infrastructure. Google and other connected platforms receive authorization and reporting requests necessary to provide their services. The portal does not share Google data with unrelated third parties for their independent use. Any disclosure required by applicable law is limited to that requirement.</p>
++    <h2>Other connected platforms</h2>
++    <p>Where enabled, Facebook, Instagram and TikTok connections provide account identifiers, public-content details and performance counts for authorized accounts. TikTok reporting reads public video titles or descriptions, dates, links, views, likes, comments and shares and stores encrypted connection credentials. These sources are used for reporting and account verification.</p>
++    <h2>Revoking access and requesting deletion</h2>
++    <p>You can revoke the portal's Google authorization through <a href="https://myaccount.google.com/permissions">Google account permissions</a>. Authorized administrators can also disconnect supported reporting sources in the portal. Revocation stops future authorized retrieval; it does not by itself erase already imported data or administrative records. TikTok authorization can be revoked in TikTok's app permissions.</p>
++    <p>To request access, correction or deletion of your portal account, saved connection credentials, workspace data or imported reports, email <a href="mailto:contactus@vnwmedia.com">contactus@vnwmedia.com</a>. VNW Media will verify your authority over the requested account or workspace before processing the request. Records that must be retained for legal or security purposes may be retained for those purposes.</p>
++    <h2>Platform policies and contact</h2>
++    <p>Google's processing is described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. Use of YouTube is subject to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. Contact <a href="mailto:contactus@vnwmedia.com">contactus@vnwmedia.com</a> with privacy questions.</p>
+     <nav aria-label="Portal information"><a href="/client-login/">Client sign-in</a><a href="/terms-of-service/">Terms of Service</a></nav>
+   </main>
+   <script src="/site-buttons.js"></script>

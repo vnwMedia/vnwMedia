@@ -11,12 +11,49 @@
     "failed": 0
   },
   "deployment": "Hostinger completed release 163; Current verified in deployment list",
-  "savedConnections": "not migrated by deployment; existing grants remain until successful Google authorization",
+  "savedConnections": "Only replace after successful authorization as the SEO Gmail identity and validation of the existing assigned report resource.",
   "googleVerificationWarning": "must stop per user instruction",
   "productionStatus": "In production verified in Google Cloud using vnwmedia.seo@gmail.com",
-  "appVerification": "Branding and requested data access not yet verified; no warning bypass permitted",
+  "appVerification": "Main app In production; branding failed automated checks and sensitive/restricted scopes still unverified. No warning bypass performed.",
   "nycadscoSearchConsole": "Saved vnwmedia.seo@gmail.com and validated sc-domain:nycadsco.com",
   "nycadscoAnalytics": "Stopped at unverified-app warning; previous connections untouched",
-  "nycadscoAds": "Existing 8095650627 report works; SEO account authorization awaiting user Touch ID",
-  "githubBackup": "d77d0bfef0315f4fc76b49733253c347ac117295 on backup/portal-seo-account-2026-12-03"
+  "nycadscoAds": "Existing 8095650627 @com report preserved; SEO renewal stopped at unverified-app warning after successful Touch ID.",
+  "githubBackup": "d77d0bfef0315f4fc76b49733253c347ac117295 on backup/portal-seo-account-2026-12-03",
+  "harlemSearchConsole": "Saved vnwmedia.seo@gmail.com; https://www.harlemeastlifeplan.com/ preserved and report loaded.",
+  "businessProfileConnections": {
+    "identity": "vnwmedia.seo@gmail.com",
+    "verified": [
+      "American Vision Center / Forest Hills",
+      "Broadway Vision Center / Washington Heights",
+      "Harlem East Life Plan / East Harlem",
+      "VNW Media / New Jersey",
+      "VNW Media / New York"
+    ],
+    "verification": "Clean OAuth callback, pinned location validated before replacement and performance report reloaded for each."
+  },
+  "otherGoogleConnections": {
+    "analytics": "SEO authorization stopped at unverified-app warning; existing working grants preserved. NYC GA4 property 536791298 remains unconnected.",
+    "ads": "NYC and VNW retain working @com grants. Harlem already uses SEO Gmail.",
+    "drive": "SEO authorization stopped at unverified-app warning. Harlem existing import connection requires renewal; imported history retained.",
+    "vnwSearchConsole": "SEO identity could not access sc-domain:vnwmedia.com. Old grant preserved. Confirmed old @com account is the sole verified owner; adding Restricted SEO user awaits action-time approval.",
+    "youtube": "Existing dedicated OAuth client rejected current https://clients.vnwmedia.com/auth/google/callback with redirect_uri_mismatch. Not replaced. App-owner Cloud inspection awaits manual identity verification."
+  },
+  "brandingIssues": [
+    "Home page domain ownership not recognized",
+    "Privacy disclosures insufficient",
+    "Home page flagged as login-only",
+    "App purpose insufficiently explained"
+  ],
+  "publicInformationUpdate": {
+    "release": "vnw-portal-public-information-164.zip",
+    "sha256": "8d6a339ea23ecbec7a213e6a2533198fee64c517676d16c725fc659350b89cfc",
+    "changed": [
+      "public/about/index.html",
+      "public/privacy-policy/index.html",
+      ".portal-release-id"
+    ],
+    "validation": "Public routes available without authentication and local links/assets verified; report frontend/server unchanged. Both updated pages confirmed at public live URLs.",
+    "deployment": "Hostinger submitted 2026-12-03 11:48:34 Eastern; live page content verified; final Current status still to inspect."
+  },
+  "ownershipStatus": "vnwinecoor@vnwmedia.com verified owner of Domain property sc-domain:vnwmedia.com. SEO account lacks access. Project Owner role to verify before requesting any additional ownership/DNS changes."
 }
