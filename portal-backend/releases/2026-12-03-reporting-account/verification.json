@@ -36,7 +36,7 @@
     "ads": "Harlem saved identity is already SEO Gmail but live Overview currently requires renewal. VNW old grant also requires renewal. NYC existing report previously restored under @com; new SEO authorization stopped at unverified-app warning.",
     "drive": "SEO authorization stopped at unverified-app warning. Harlem existing import connection requires renewal; imported history retained.",
     "vnwSearchConsole": "User approved Restricted Search Console access for SEO Gmail. Access saved and verified. Renewed portal grant saved under vnwmedia.seo@gmail.com; existing sc-domain:vnwmedia.com preserved and live November SEO report loaded successfully.",
-    "youtube": "Original Gmail app found and callback/public configuration repaired. Production and additional project Owner confirmation pending; no new token or channel change."
+    "youtube": "Original Gmail retained. Callback and public configuration repaired, Production verified, matching read-only review scopes saved, approved additional domain-owner role verified. Renewal stops at Google unverified-app warning; no warning bypass or new grant."
   },
   "brandingIssues": [
     "Home page domain ownership not recognized",
@@ -78,18 +78,40 @@
   "youtubeAccountDecision": "User requested keeping the existing Gmail account for YouTube: vnwinecoor@gmail.com. Other Google reporting remains on vnwmedia.seo@gmail.com; portal administrator identity unchanged.",
   "youtubeConfiguration": {
     "project": "VNW Media YouTube Reporting / vnw-media-youtube-reporting",
-    "ownerAccount": "Existing original Gmail retained; separate project found after user signed in.",
+    "ownerAccount": "Original Gmail retained as owner and intended YouTube reporting identity. User specifically approved adding the existing verified-domain account as an additional project Owner; policy update and both owners verified.",
     "callback": "Replaced retired Hostinger address with https://clients.vnwmedia.com/auth/google/callback; OAuth client saved confirmation verified.",
     "branding": "Saved current public About, Privacy and Terms URLs; authorized domain changed from hostingersite.com to vnwmedia.com. Original Gmail support/developer contacts retained.",
-    "publishing": "Testing; Publish app is now enabled after the configuration repair. User confirmation pending for Production and additional verified-domain project Owner.",
+    "publishing": "In production verified; Back to testing button visible. User explicitly approved the change. No temporary Testing grant issued.",
     "channel": "Existing configured handle @vnwmedia_ retained; public channel currently displays no public content. No channel changed.",
     "newGrant": "Not renewed while in Testing; no temporary grant issued.",
-    "productionSafety": "New callback still requires Google consent and existing workspace/channel validation. Prior saved connection not replaced."
+    "productionSafety": "New callback still requires Google consent and existing workspace/channel validation. Prior saved connection not replaced.",
+    "declaredScopes": [
+      "openid",
+      "userinfo.email",
+      "youtube.readonly",
+      "yt-analytics.readonly"
+    ],
+    "scopeReview": "Four matching scopes and a 742-character explanation of already-public YouTube reporting features saved. Data access changes saved confirmation verified. No profile, upload, editing or channel-management scope selected. Demo video URL is still absent.",
+    "brandingReview": "Automatic review completed. Sole remaining finding: homepage domain ownership not recognized yet; Google says wait 24 hours after ownership verification before retrying. Public-purpose and privacy-content findings absent in this YouTube app review.",
+    "renewalTest": "Live release 165 selected the retained Gmail. Exact current callback accepted; previous redirect_uri_mismatch resolved. After account selection Google displayed its unverified-app warning. Stopped there per user instruction; no new grant saved, existing channel/connection preserved.",
+    "reviewSubmission": "Verification Center says branding must be verified and published before data-access verification can be requested. Prepare for verification is disabled. Final verification request has not been submitted or accepted.",
+    "draftCleanup": "Discarded superseded unsaved branding draft and reloaded saved current URLs/domain; Save and Discard disabled."
   },
   "youtubeAccountRelease": {
     "release": "vnw-portal-youtube-account-165.zip",
     "sha256": "3c4f51bc8b5164026d0734bcc6b537dba3dacbf41bd98301632ee47ad10344ad",
     "changes": "YouTube login hint and callback identity validation use the original Gmail account. SEO identity retained for other services. Dedicated app identity added to public pages. Current report designs preserved.",
-    "validation": "69 automated tests pass, including failed-renewal preservation of YouTube channel and grant. Exact six-file release diff checked. Live public portal HTML serves client-portal-business-165.js and updated About page. Hostinger Current status still to inspect."
+    "validation": "69 automated tests pass, including failed-renewal preservation of YouTube channel and grant. Exact six-file release diff checked. Hostinger Completed / Current verified for release 165, deployed Dec 3 at 12:28:03 Eastern. Public portal HTML serves client-portal-business-165.js and updated About page. OAuth callback now reaches Google consent instead of redirect_uri_mismatch; stopped at app warning."
+  },
+  "remainingBlockers": [
+    "Google ownership recognition after approved project-owner changes; review indicates allow up to 24 hours.",
+    "Main app branding last showed ownership recognition and a homepage-login finding; public homepage is available without authentication.",
+    "Final Google sensitive/restricted data-access verification cannot be requested until branding passes. Google also asks for an app demo video; none has been submitted.",
+    "Analytics/Ads/Drive renewals and YouTube renewal remain incomplete under the instruction to stop at Google unverified-app warnings."
+  ],
+  "completedConnections": {
+    "searchConsole": 3,
+    "businessProfile": 5,
+    "reportingIdentity": "vnwmedia.seo@gmail.com"
   }
 }
