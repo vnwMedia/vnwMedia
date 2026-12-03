@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-03",
+  "site": "clients.vnwmedia.com",
+  "baseline": "vnw-portal-business-typography-162.zip",
+  "release": "vnw-portal-reporting-account-163.zip",
+  "sha256": "b0669fe6e79309e0e8b97b4313acd37aee344d94dd79981ae2ea136ea2098b4e",
+  "reportingAccount": "vnwmedia.seo@gmail.com",
+  "administratorUnchanged": true,
+  "tests": {
+    "passed": 68,
+    "failed": 0
+  },
+  "deployment": "submitted; verification pending",
+  "savedConnections": "not migrated by deployment; existing grants remain until successful Google authorization",
+  "googleVerificationWarning": "must stop per user instruction",
+  "productionStatus": "awaiting Google Cloud sign-in verification"
+}

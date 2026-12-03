@@ -1,0 +1,332 @@
+--- a/portal-backend/ads-frontend.js
++++ b/portal-backend/ads-frontend.js
+@@ -1,6 +1,6 @@
+ async function adsConnections(seq){
+  const c=await api('/api/workspaces/'+state.workspace.id+'/ads-connection');if(seq!==state.sequence)return;
+- const card=document.createElement('article');card.className='card';card.innerHTML=cardHead('Google Ads connection','Agency account: vnwinecoor@vnwmedia.com','GOOGLE ADS')+`<p>${c.connected?'Connected account: '+esc(c.customerId):c.googleEmail?'Google authorized; assign the client account.':'Not connected'}</p>`+(state.user?.isAdmin?`<button class="pill pill-blue" id="ads-authorize">Authorize Google Ads ↗</button><p class="fine">This portal retrieves reports only. Google’s Ads permission also allows management; the portal provides no campaign editing actions.</p>${c.googleEmail?`<p>Google account: ${esc(c.googleEmail)}</p><form class="portal-form" id="ads-customer"><label>Google Ads customer ID<input name="customerId" required pattern="[0-9-]{10,12}" placeholder="123-456-7890" value="${esc(c.customerId||'')}"></label><button class="pill pill-blue">Validate & assign Ads account</button></form><button class="pill pill-outline" id="ads-disconnect">Disconnect Google Ads</button>`:''}`:'');$('#report .connection-grid').append(card);
++ const card=document.createElement('article');card.className='card';card.innerHTML=cardHead('Google Ads connection','Agency account: vnwmedia.seo@gmail.com','GOOGLE ADS')+`<p>${c.connected?'Connected account: '+esc(c.customerId):c.googleEmail?'Google authorized; assign the client account.':'Not connected'}</p>`+(state.user?.isAdmin?`<button class="pill pill-blue" id="ads-authorize">Authorize Google Ads ↗</button><p class="fine">This portal retrieves reports only. Google’s Ads permission also allows management; the portal provides no campaign editing actions.</p>${c.googleEmail?`<p>Google account: ${esc(c.googleEmail)}</p><form class="portal-form" id="ads-customer"><label>Google Ads customer ID<input name="customerId" required pattern="[0-9-]{10,12}" placeholder="123-456-7890" value="${esc(c.customerId||'')}"></label><button class="pill pill-blue">Validate & assign Ads account</button></form><button class="pill pill-outline" id="ads-disconnect">Disconnect Google Ads</button>`:''}`:'');$('#report .connection-grid').append(card);
+  $('#ads-authorize')?.addEventListener('click',()=>action(async()=>{const r=await api('/api/workspaces/'+state.workspace.id+'/ads-authorize','POST',{});const target=new URL(r.url);if(target.origin!=='https://accounts.google.com')throw new Error('Unexpected authorization destination.');location.assign(target.href);}));
+  $('#ads-customer')?.addEventListener('submit',event=>{event.preventDefault();const customerId=new FormData(event.currentTarget).get('customerId');action(async()=>{await api('/api/workspaces/'+state.workspace.id+'/ads-customer','POST',{customerId});await show('connections');});});
+  $('#ads-disconnect')?.addEventListener('click',()=>action(async()=>{await api('/api/workspaces/'+state.workspace.id+'/ads-connection','DELETE');await show('connections');}));
+--- a/portal-backend/build.mjs
++++ b/portal-backend/build.mjs
+@@ -63,7 +63,7 @@
+ portalJS=portalJS.replace('bootstrap();',readFileSync(join(here,'business-frontend.js'),'utf8')+'\n'+readFileSync(join(here,'social-frontend.js'),'utf8')+'\n'+readFileSync(join(here,'overview-frontend.js'),'utf8')+'\nbootstrap();');
+ portalJS=portalJS.replace("state.view=view;const seq=", "$('#business-locations')?.remove();\n state.view=view;const seq=");
+ portalJS=portalJS.replace("selectWorkspaces(new URLSearchParams(location.search).get('workspace'))", "selectWorkspaces(businessLandingWorkspace())");
+-portalJS=portalJS.replace('const errors={',"const errors={business_access_denied:'Google did not grant access to this Business Profile report.',business_unavailable:'Google Business Profile reporting is temporarily unavailable.',invalid_date_range:'Choose one of the available reporting months.',invalid_rankings_csv:'Check the CSV headers, dates, duplicate keywords, and position values.',ads_not_connected:'Google Ads is not connected to this workspace yet.',ads_consent_required:'Grant Google Ads access to connect reporting.',ads_production_approval_required:'Google has not yet approved this project for production Ads access.',ads_access_denied:'The agency account cannot access this Ads account, or API access is unavailable.',invalid_ads_customer:'Enter the ten-digit Google Ads customer ID.',invalid_ads_account:'Select a production client account, not a manager or test account.',ads_unavailable:'Google Ads could not return this report. Please try again.',ads_report_too_large:'This report exceeds the supported size.',search_not_connected:'Search Console is not connected to this workspace yet.',search_access_denied:'The agency account cannot access this Search Console property, or the API is not enabled.',search_consent_required:'Grant the read-only Search Console permission.',agency_account_required:'Use vnwinecoor@vnwmedia.com for reporting connections.',invalid_site:'Enter the exact verified Search Console property.',");
++portalJS=portalJS.replace('const errors={',"const errors={business_access_denied:'Google did not grant access to this Business Profile report.',business_unavailable:'Google Business Profile reporting is temporarily unavailable.',invalid_date_range:'Choose one of the available reporting months.',invalid_rankings_csv:'Check the CSV headers, dates, duplicate keywords, and position values.',ads_not_connected:'Google Ads is not connected to this workspace yet.',ads_consent_required:'Grant Google Ads access to connect reporting.',ads_production_approval_required:'Google has not yet approved this project for production Ads access.',ads_access_denied:'The agency account cannot access this Ads account, or API access is unavailable.',invalid_ads_customer:'Enter the ten-digit Google Ads customer ID.',invalid_ads_account:'Select a production client account, not a manager or test account.',ads_unavailable:'Google Ads could not return this report. Please try again.',ads_report_too_large:'This report exceeds the supported size.',search_not_connected:'Search Console is not connected to this workspace yet.',search_access_denied:'The agency account cannot access this Search Console property, or the API is not enabled.',search_consent_required:'Grant the read-only Search Console permission.',time_limited_google_access:'Google granted temporary reporting access. Use a Production app and ongoing access before reconnecting. Your saved connection was not replaced.',agency_account_required:'Use vnwmedia.seo@gmail.com for reporting connections.',invalid_site:'Enter the exact verified Search Console property.',");
+ portalJS=portalJS.replace('bootstrap();',readFileSync(join(here,'mobile-navigation.js'),'utf8')+'\nbootstrap();');
+ writeFileSync(join(output,'client-portal.js'),portalJS);
+ writeFileSync(join(output,'client-portal-analytics-76.js'),portalJS);
+--- a/portal-backend/business-frontend.js
++++ b/portal-backend/business-frontend.js
+@@ -339,7 +339,7 @@
+  const outcome=new URLSearchParams(location.search).get('business');
+  const outcomes={
+   cancelled:'Google authorization was canceled.',
+-  'wrong-account':'Sign in to Google as vnwinecoor@vnwmedia.com.',
++  'wrong-account':'Sign in to Google as vnwmedia.seo@gmail.com.',
+   permissions:'Google Business Profile authorization and offline access are required.',
+   business_access_denied:'Google declined access to the API or location. Confirm API approval and enable the required services.',
+   business_location_mismatch:'The location returned by Google did not match the verified listing for this workspace.',
+--- a/portal-backend/drive-frontend.js
++++ b/portal-backend/drive-frontend.js
+@@ -3,7 +3,7 @@
+  const base='/api/workspaces/'+state.workspace.id;
+  const row=await api(base+'/drive-connection');if(seq!==state.sequence)return;
+  const card=document.createElement('article');card.className='card';
+- card.innerHTML='<h2>Automatic SEO reports · Google Drive</h2><p>Connect vnwinecoor@vnwmedia.com. The portal checks daily for new monthly Excel SEO reports and imports the exact keyword positions into this workspace.</p><p>Invoices are excluded. Only the current month and preceding 11 months appear in the dashboard.</p><p><strong>'+esc(row.status==='not_connected'?'Not connected':row.status==='reauthorize'?'Reconnect Google Drive':'Google Drive authorized')+'</strong></p>'+
++ card.innerHTML='<h2>Automatic SEO reports · Google Drive</h2><p>Connect vnwmedia.seo@gmail.com. The portal checks daily for new monthly Excel SEO reports and imports the exact keyword positions into this workspace.</p><p>Invoices are excluded. Only the current month and preceding 11 months appear in the dashboard.</p><p><strong>'+esc(row.status==='not_connected'?'Not connected':row.status==='reauthorize'?'Reconnect Google Drive':'Google Drive authorized')+'</strong></p>'+
+  (row.last_check?'<p>Last checked: '+esc(new Date(row.last_check*1000).toLocaleString())+' · '+Number(row.last_imported||0)+' reports imported.</p>':'')+
+  (row.last_error?'<p role="alert">Import needs attention: '+esc(row.last_error)+'. Existing reports remain available.</p>':'')+
+  '<button class="pill pill-blue" data-drive-connect>Connect Google Drive</button>'+
+--- a/portal-backend/package-hostinger.mjs
++++ b/portal-backend/package-hostinger.mjs
+@@ -7,7 +7,7 @@
+ const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
+ pkg.scripts={start:'node app.mjs',build:'node verify-build.mjs'};
+ writeFileSync(join(output,'package.json'),JSON.stringify(pkg,null,2)+'\n');
+-for(const file of ['package-lock.json','app.mjs','server.mjs','mysql.mjs','worker.mjs','security.mjs','google.mjs','search-console.mjs','google-ads.mjs','keyword-rankings.mjs','drive-reports.mjs','meta-report.mjs','tiktok-report.mjs','tiktok-history.mjs','youtube-report.mjs','business-profile.mjs','migrate-mysql.mjs','demo-portal.mjs','demo-data.mjs','client-report-access.mjs','password-auth.mjs'])copyFileSync(join(root,file),join(output,file));
++for(const file of ['package-lock.json','app.mjs','server.mjs','mysql.mjs','worker.mjs','security.mjs','reporting-account.mjs','google.mjs','search-console.mjs','google-ads.mjs','keyword-rankings.mjs','drive-reports.mjs','meta-report.mjs','tiktok-report.mjs','tiktok-history.mjs','youtube-report.mjs','business-profile.mjs','migrate-mysql.mjs','demo-portal.mjs','demo-data.mjs','client-report-access.mjs','password-auth.mjs'])copyFileSync(join(root,file),join(output,file));
+ cpSync(join(root,'public'),join(output,'public'),{recursive:true});cpSync(join(root,'mysql-migrations'),join(output,'mysql-migrations'),{recursive:true});
+ copyFileSync(join(root,'verify-build.mjs'),join(output,'verify-build.mjs'));
+ copyFileSync(join(root,'release-checks.mjs'),join(output,'release-checks.mjs'));
+--- a/portal-backend/search-frontend.js
++++ b/portal-backend/search-frontend.js
+@@ -1,6 +1,6 @@
+ async function searchConnections(seq){
+  const c=await api('/api/workspaces/'+state.workspace.id+'/search-connection');if(seq!==state.sequence)return;
+- const card=document.createElement('article');card.className='card';card.innerHTML=cardHead('Search Console connection','Agency account: vnwinecoor@vnwmedia.com','SEO')+`<p>${c.connected?'Connected: '+esc(c.siteUrl):c.googleEmail?'Google authorized; choose the verified site.':'Not connected'}</p>`+(state.user?.isAdmin?`<button class="pill pill-blue" id="search-authorize">Authorize Search Console ↗</button>${c.googleEmail?`<p>Google account: ${esc(c.googleEmail)}</p><form class="portal-form" id="search-site"><label>Verified Search Console property<input name="siteUrl" required maxlength="512" placeholder="https://www.example.com/ or sc-domain:example.com" value="${esc(c.siteUrl||'')}"></label><button class="pill pill-blue">Validate & assign site</button></form><button class="pill pill-outline" id="search-disconnect">Disconnect Search Console</button>`:''}`:'');
++ const card=document.createElement('article');card.className='card';card.innerHTML=cardHead('Search Console connection','Agency account: vnwmedia.seo@gmail.com','SEO')+`<p>${c.connected?'Connected: '+esc(c.siteUrl):c.googleEmail?'Google authorized; choose the verified site.':'Not connected'}</p>`+(state.user?.isAdmin?`<button class="pill pill-blue" id="search-authorize">Authorize Search Console ↗</button>${c.googleEmail?`<p>Google account: ${esc(c.googleEmail)}</p><form class="portal-form" id="search-site"><label>Verified Search Console property<input name="siteUrl" required maxlength="512" placeholder="https://www.example.com/ or sc-domain:example.com" value="${esc(c.siteUrl||'')}"></label><button class="pill pill-blue">Validate & assign site</button></form><button class="pill pill-outline" id="search-disconnect">Disconnect Search Console</button>`:''}`:'');
+  $('#report .connection-grid').append(card);
+  $('#search-authorize')?.addEventListener('click',()=>action(async()=>{const r=await api('/api/workspaces/'+state.workspace.id+'/search-authorize','POST',{});const target=new URL(r.url);if(target.origin!=='https://accounts.google.com')throw new Error('Unexpected authorization destination.');location.assign(target.href);}));
+  $('#search-site')?.addEventListener('submit',event=>{event.preventDefault();const siteUrl=new FormData(event.currentTarget).get('siteUrl');action(async()=>{await api('/api/workspaces/'+state.workspace.id+'/search-property','POST',{siteUrl});await show('connections');});});
+--- a/portal-backend/social-frontend.js
++++ b/portal-backend/social-frontend.js
+@@ -118,7 +118,7 @@
+  const params=new URLSearchParams(location.search);
+  const outcomes={
+   cancelled:'YouTube authorization was cancelled.',
+-  'wrong-account':'Choose the Google account that owns the VNW Media YouTube channel.',
++  'wrong-account':'Sign in to Google as vnwmedia.seo@gmail.com with access to this YouTube channel.',
+   'wrong-channel':'The selected YouTube channel does not match '+new URL(url).pathname.slice(1)+'.',
+   permissions:'Grant both read-only YouTube permissions to connect.',
+   failed:'YouTube could not verify the report. Check API access and try again.'
+--- a/portal-backend/tests/portal.test.mjs
++++ b/portal-backend/tests/portal.test.mjs
+@@ -227,7 +227,7 @@
+  assert.equal(env.DB.sql.prepare('SELECT site_url FROM search_connections').get().site_url,domain);
+  }finally{globalThis.fetch=originalFetch;}
+ });
+-test('Search Console OAuth requests readonly scope and agency account hint',async()=>{const env=await setup();const result=await worker.fetch(request('/api/workspaces/alpha/search-authorize','admin','POST',{}),env);assert.equal(result.status,200);const url=new URL((await result.json()).url);assert(url.searchParams.get('scope').includes('webmasters.readonly'));assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');assert(!url.searchParams.get('scope').includes('analytics'));});
++test('Search Console OAuth requests readonly scope and agency account hint',async()=>{const env=await setup();const result=await worker.fetch(request('/api/workspaces/alpha/search-authorize','admin','POST',{}),env);assert.equal(result.status,200);const url=new URL((await result.json()).url);assert(url.searchParams.get('scope').includes('webmasters.readonly'));assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert(!url.searchParams.get('scope').includes('analytics'));});
+ test('Ads reports enforce tenant boundaries and use only assigned customer with search-only requests',async()=>{
+  const env=await setup();await env.DB.prepare('INSERT INTO ads_connections VALUES(?,?,?,?,?,?)').bind('alpha','3636253565',await encrypt('ads-alpha',env.TOKEN_ENCRYPTION_KEY,'alpha'),'vnwmedia.seo@gmail.com','connected',now()).run();
+  assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads','bob'),env)).status,404);
+@@ -254,7 +254,8 @@
+    ]}}},
+    {campaign:{id:'2'},adGroupAd:{policySummary:{policyTopicEntries:[{topic:'OTHER_CAMPAIGN',type:'LIMITED'}]}}}
+   ]});
+-  return Response.json({results:[{segments:{date:'2026-11-01'},metrics:{impressions:'100',clicks:'10',costMicros:'123450000',conversions:2.5,conversionsValue:300}}]});
++  const reportDate=payload.query.match(/BETWEEN '[^']+' AND '([^']+)'/)?.[1]||'2026-11-01';
++  return Response.json({results:[{segments:{date:reportDate},metrics:{impressions:'100',clicks:'10',costMicros:'123450000',conversions:2.5,conversionsValue:300}}]});
+  });
+  try{const response=await worker.fetch(request('/api/workspaces/alpha/ads'),env);assert.equal(response.status,200);const r=await response.json();assert.equal(r.totals.cost,123.45);assert.equal(r.totals.conversions,2.5);assert.equal(r.currency,'USD');assert.equal(r.campaigns[0].name,'HELP_Ads_May_25');assert(calls.every(c=>c.url==='https://googleads.googleapis.com/v26/customers/3636253565/googleAds:search'));assert(calls.every(c=>Object.keys(c.payload).every(k=>['query','pageToken'].includes(k))));
+  assert.equal(r.formSubmissions.action,'Website inquiry thank-you');
+@@ -276,7 +277,7 @@
+  mockGoogle(async url=>url.endsWith('/token')?Response.json({access_token:'ads-access'}):Response.json({error:{details:[]}},{status:403}));assert.equal((await worker.fetch(request('/api/workspaces/alpha/ads-customer','admin','POST',{customerId:'999-999-9999'}),env)).status,409);assert.equal(env.DB.sql.prepare('SELECT customer_id FROM ads_connections').get().customer_id,'3636253565');
+  }finally{globalThis.fetch=originalFetch;}
+ });
+-test('Ads OAuth hints agency account and requests the Google Ads scope separately',async()=>{const env=await setup();const response=await worker.fetch(request('/api/workspaces/alpha/ads-authorize','admin','POST',{}),env);assert.equal(response.status,200);const url=new URL((await response.json()).url);assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');assert(url.searchParams.get('scope').includes('/auth/adwords'));assert(!url.searchParams.get('scope').includes('analytics'));});
++test('Ads OAuth hints agency account and requests the Google Ads scope separately',async()=>{const env=await setup();const response=await worker.fetch(request('/api/workspaces/alpha/ads-authorize','admin','POST',{}),env);assert.equal(response.status,200);const url=new URL((await response.json()).url);assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert(url.searchParams.get('scope').includes('/auth/adwords'));assert(!url.searchParams.get('scope').includes('analytics'));});
+ 
+ test('ranking imports preserve blank and multiple positions and stay within the assigned workspace', async () => {
+  const env = await setup();
+@@ -335,29 +336,30 @@
+  }
+  const response=await worker.fetch(request('/api/workspaces/alpha/drive-authorize','admin','POST',{}),env);
+  assert.equal(response.status,200);const url=new URL((await response.json()).url);
+- assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');assert.match(url.searchParams.get('scope'),/drive.readonly/);assert(!url.searchParams.get('scope').includes('drive.file'));
++ assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');assert.match(url.searchParams.get('scope'),/drive.readonly/);assert(!url.searchParams.get('scope').includes('drive.file'));
+ });
+ 
+ test('account migration preserves the existing property and grant when verification fails',async()=>{
+  const env=await setup();
+  await connection(env,'alpha','123');
+- env.DB.sql.prepare("UPDATE analytics_connections SET google_email=? WHERE workspace_id='alpha'").run('vnwmedia.seo@gmail.com');
++ env.DB.sql.prepare("UPDATE analytics_connections SET google_email=? WHERE workspace_id='alpha'").run('vnwinecoor@vnwmedia.com');
+  const read=()=>env.DB.sql.prepare("SELECT * FROM analytics_connections WHERE workspace_id='alpha'").get();
+  const previous=read();
+  const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+  const kid=random(),jwk=await crypto.subtle.exportKey('jwk',pair.publicKey);
+  const encode=x=>b64(new TextEncoder().encode(JSON.stringify(x)));
+- for(const allowed of [false,true]){
++ for(const mode of ['wrong-account','temporary','denied','allowed']){
++  const allowed=mode==='allowed';
+   const start=await worker.fetch(request('/api/workspaces/alpha/authorize','admin','POST',{}),env);
+   const url=new URL((await start.json()).url);
+-  const email='vnwinecoor@vnwmedia.com';
++  const email=mode==='wrong-account'?'vnwinecoor@vnwmedia.com':'vnwmedia.seo@gmail.com';
+   const claims={iss:'https://accounts.google.com',aud:env.GOOGLE_CLIENT_ID,sub:email,email,email_verified:true,iat:now(),exp:now()+300,nonce:url.searchParams.get('nonce')};
+   const text=encode({alg:'RS256',kid})+'.'+encode(claims);
+   const token=text+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(text)));
+   mockGoogle(async(target,options)=>{
+    if(target.endsWith('/token')){
+     if(new URLSearchParams(options.body).get('grant_type')==='refresh_token')return Response.json({access_token:'new-access'});
+-    return Response.json({id_token:token,refresh_token:'new-refresh',scope:'https://www.googleapis.com/auth/analytics.readonly'});
++    return Response.json({id_token:token,refresh_token:'new-refresh',scope:'https://www.googleapis.com/auth/analytics.readonly',expires_in:3600,...(mode==='temporary'?{refresh_token_expires_in:604800}:{})});
+    }
+    if(target.includes('properties/123:batchRunReports')){
+     assert.equal(options.headers.Authorization,'Bearer new-access');
+@@ -369,7 +371,7 @@
+    const callback=origin+'/auth/google/callback?state='+url.searchParams.get('state')+'&code=authorization-code';
+    const cookies=start.headers.get('Set-Cookie').split(';')[0]+'; __Host-vnw-session=admin-token';
+    const result=await worker.fetch(new Request(callback,{headers:{Cookie:cookies}}),env);
+-   if(!allowed){assert.equal(result.status,409);assert.deepEqual(read(),previous);}
++   if(!allowed){assert.equal(result.status,mode==='wrong-account'?403:409);assert.deepEqual(read(),previous);}
+    else{
+     assert.equal(result.status,303);
+     assert.equal(read().property_id,'123');
+@@ -553,7 +555,7 @@
+  const response=await call(path+'-authorize','admin','POST');
+  assert.equal(response.status,200);
+  const url=new URL((await response.json()).url);
+- assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@vnwmedia.com');
++ assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');
+  assert.equal(url.searchParams.get('scope'),'openid email https://www.googleapis.com/auth/business.manage');
+  assert.equal(env.DB.sql.prepare('SELECT purpose FROM oauth_attempts').get().purpose,'business');
+  assert.equal((await call(visionPath+'-authorize','admin','POST')).status,200);
+@@ -609,7 +611,7 @@
+  const result=await start('admin',channel);
+  assert.equal(result.status,200);
+  const url=new URL((await result.json()).url);
+- assert.equal(url.searchParams.get('login_hint'),null);
++ assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');
+  assert.ok(url.searchParams.get('state').endsWith('.'+channel));
+  assert.equal((await (await worker.fetch(request(path+'social?section=youtube','admin'),env)).json()).youtubeCanConnect,true);
+  assert.equal((await (await worker.fetch(request(path+'social?section=youtube','alice'),env)).json()).youtubeCanConnect,false);
+@@ -635,3 +637,44 @@
+   assert.equal(beta.channels.youtube,undefined);
+  }finally{globalThis.fetch=originalFetch;}
+ });
++
++test('SEO account can replace unassigned legacy grants without changing client resources',async()=>{
++ const env=await setup();
++ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
++ const kid=random(),jwk=await crypto.subtle.exportKey('jwk',pair.publicKey);
++ const encode=x=>b64(new TextEncoder().encode(JSON.stringify(x)));
++ for(const [endpoint,table,resource,scope] of [
++  ['authorize','analytics_connections','property_id','analytics.readonly'],
++  ['search-authorize','search_connections','site_url','webmasters.readonly'],
++  ['ads-authorize','ads_connections','customer_id','adwords'],
++  ['drive-authorize','drive_connections','folder_id','drive.readonly']
++ ]){
++  const oldCipher=await encrypt('old-grant',env.TOKEN_ENCRYPTION_KEY,'alpha');
++  if(table==='drive_connections')await env.DB.prepare('INSERT INTO drive_connections(workspace_id,refresh_cipher,google_email,status) VALUES(?,?,?,?)').bind('alpha',oldCipher,'vnwinecoor@vnwmedia.com','connected').run();
++  else await env.DB.prepare(`INSERT INTO ${table} VALUES(?,?,?,?,?,?)`).bind('alpha',null,oldCipher,'vnwinecoor@vnwmedia.com','connected',now()).run();
++  const start=await worker.fetch(request('/api/workspaces/alpha/'+endpoint,'admin','POST',{}),env);
++  assert.equal(start.status,200);
++  const url=new URL((await start.json()).url);
++  assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');
++  assert.equal(url.searchParams.get('access_type'),'offline');
++  const email='vnwmedia.seo@gmail.com';
++  const claims={iss:'https://accounts.google.com',aud:env.GOOGLE_CLIENT_ID,sub:'seo-sub',email,email_verified:true,iat:now(),exp:now()+300,nonce:url.searchParams.get('nonce')};
++  const payload=encode({alg:'RS256',kid})+'.'+encode(claims);
++  const token=payload+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(payload)));
++  globalThis.fetch=async target=>{
++   if(String(target).endsWith('/token'))return Response.json({id_token:token,refresh_token:'ongoing-grant',expires_in:3600,scope:'https://www.googleapis.com/auth/'+scope});
++   assert.equal(String(target),'https://www.googleapis.com/oauth2/v3/certs');
++   return Response.json({keys:[{...jwk,kid,alg:'RS256',use:'sig'}]});
++  };
++  try{
++   const cookies=start.headers.get('Set-Cookie').split(';')[0]+'; __Host-vnw-session=admin-token';
++   const response=await worker.fetch(new Request(origin+'/auth/google/callback?state='+url.searchParams.get('state')+'&code=test-code',{headers:{Cookie:cookies}}),env);
++   assert.equal(response.status,303);
++   const saved=env.DB.sql.prepare(`SELECT * FROM ${table} WHERE workspace_id='alpha'`).get();
++   assert.equal(saved.google_email,email);
++   assert.equal(saved[resource],null);
++   assert.equal(await decrypt(saved.refresh_cipher,env.TOKEN_ENCRYPTION_KEY,'alpha'),'ongoing-grant');
++   assert.equal(env.DB.sql.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE workspace_id='beta'`).get().n,0);
++  }finally{globalThis.fetch=originalFetch;}
++ }
++});
+--- a/portal-backend/worker.mjs
++++ b/portal-backend/worker.mjs
+@@ -1,3 +1,4 @@
++import {reportingEmail,reportingAdministratorEmail,requireOngoingGoogleAccess} from './reporting-account.mjs';
+ import {activatePassword,signInWithPassword,invitePasswordClient,renewPasswordInvite,clearWorkspacePasswordInvite} from './password-auth.mjs';
+ import {serveDemo} from './demo-portal.mjs';
+ import {clientReportServices} from './client-report-access.mjs';
+@@ -12,9 +13,8 @@
+ import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
+ import {getMetaReport} from './meta-report.mjs';
+ import {getTiktokReport,saveTiktokConnection,tiktokCallbackPath,tiktokConfigured,tiktokScopes} from './tiktok-report.mjs';
+-import {getYouTubeReport,getYouTubeRetention,youtubeSorts,youtubeChannelIdPattern,youtubeAccount,youtubeConfigured,youtubeCredentials,youtubeHandle,youtubeScopes} from './youtube-report.mjs';
++import {getYouTubeReport,getYouTubeRetention,youtubeSorts,youtubeChannelIdPattern,youtubeConfigured,youtubeCredentials,youtubeHandle,youtubeScopes} from './youtube-report.mjs';
+ const businessEnabled=env=>env.BUSINESS_PROFILE_ENABLED==='true';
+-const reportingEmail='vnwinecoor@vnwmedia.com';
+ const agencyWorkspaceId=agencyBusinessWorkspace;
+ const socialChannels={
+  '6735f694-dd63-4ff6-a0af-38fdfa777e96':{
+@@ -85,7 +85,7 @@
+  if(purpose==='drive') Object.assign(params,{scope:'openid email '+DRIVE_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+  if(purpose==='ads') Object.assign(params,{scope:'openid email '+ADS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+  if(purpose==='business') Object.assign(params,{scope:'openid email '+BUSINESS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+- if(purpose==='youtube') Object.assign(params,{client_id:env.YOUTUBE_GOOGLE_CLIENT_ID,scope:['openid','email',...youtubeScopes].join(' '),access_type:'offline',prompt:'consent select_account',...(workspaceId===agencyWorkspaceId?{login_hint:youtubeAccount}:{})});
++ if(purpose==='youtube') Object.assign(params,{client_id:env.YOUTUBE_GOOGLE_CLIENT_ID,scope:['openid','email',...youtubeScopes].join(' '),access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+  url.search=new URLSearchParams(params).toString();return redirect(url.href,[setCookie('__Host-vnw-oauth',browser,600)]);
+ }
+ async function callback(req,env,url) {
+@@ -122,9 +122,10 @@
+  await workspaceAccess(env,user,attempt.workspace_id);
+  const id=attempt.workspace_id;
+  const purpose=attempt.purpose;
++ requireOngoingGoogleAccess(tokens);
+  if(purpose==='youtube'){
+-  if(user.email.toLowerCase()!==reportingEmail)fail(404,'not_found');
+-  if(id===agencyWorkspaceId&&identity.email.toLowerCase()!==youtubeAccount)return redirect(youtubeDestination+'&youtube=wrong-account',[cleared]);
++  if(user.email.toLowerCase()!==reportingAdministratorEmail)fail(404,'not_found');
++  if(identity.email.toLowerCase()!==reportingEmail)return redirect(youtubeDestination+'&youtube=wrong-account',[cleared]);
+   if(!youtubeScopes.every(scope=>tokens.scope?.split(' ').includes(scope))||!tokens.refresh_token)
+    return redirect(youtubeDestination+'&youtube=permissions',[cleared]);
+   const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,id);
+@@ -147,7 +148,7 @@
+   return redirect(youtubeDestination,[cleared]);
+  }
+  if(purpose==='business'){
+-  if(!businessEnabled(env)||!businessProfileFor(id)||user.email.toLowerCase()!==reportingEmail)fail(404,'not_found');
++  if(!businessEnabled(env)||!businessProfileFor(id)||user.email.toLowerCase()!==reportingAdministratorEmail)fail(404,'not_found');
+   if(identity.email.toLowerCase()!==reportingEmail)return redirect(businessDestination+'&business=wrong-account',[cleared]);
+   if(!tokens.scope?.split(' ').includes(BUSINESS_SCOPE)||!tokens.refresh_token)
+    return redirect(businessDestination+'&business=permissions',[cleared]);
+@@ -190,12 +191,9 @@
+     if(report.callsError)fail(502,report.callsError);
+    }
+    if(purpose==='drive')await verifyDriveSource(env,candidate);
+-  }else if(existing.google_email.toLowerCase()!==reportingEmail){
+-   // An unassigned legacy connection has no report against which to verify a replacement.
+-   fail(409,'report_source_required');
+   }
+   const update=purpose==='drive'
+-   ? env.DB.prepare('UPDATE drive_connections SET refresh_cipher=?,google_email=?,status=?,next_check=0 WHERE workspace_id=? AND refresh_cipher=? AND folder_id=? AND client_prefix=? AND lease_until<?').bind(cipher,identity.email,'connected',id,existing.refresh_cipher,existing.folder_id,existing.client_prefix,now())
++   ? env.DB.prepare('UPDATE drive_connections SET refresh_cipher=?,google_email=?,status=?,next_check=0 WHERE workspace_id=? AND refresh_cipher=? AND (folder_id=? OR (folder_id IS NULL AND ? IS NULL)) AND (client_prefix=? OR (client_prefix IS NULL AND ? IS NULL)) AND lease_until<?').bind(cipher,identity.email,'connected',id,existing.refresh_cipher,existing.folder_id,existing.folder_id,existing.client_prefix,existing.client_prefix,now())
+    : env.DB.prepare(`UPDATE ${table} SET refresh_cipher=?,google_email=?,status=?,updated_at=? WHERE workspace_id=? AND refresh_cipher=? AND (${resource}=? OR (${resource} IS NULL AND ? IS NULL))`).bind(cipher,identity.email,'connected',now(),id,existing.refresh_cipher,existing[resource],existing[resource]);
+   if(!(await update.run()).meta.changes)fail(409,'connection_changed');
+  }else if(purpose==='drive'){
+@@ -278,7 +276,7 @@
+    const profile=businessProfileFor(businessWorkspace);
+    if(!profile)return json({status:'not_connected',canConnect:false});
+    const {label,area}=profile;
+-   const canConnect=businessEnabled(env)&&user.is_admin===1&&user.email.toLowerCase()===reportingEmail;
++   const canConnect=businessEnabled(env)&&user.is_admin===1&&user.email.toLowerCase()===reportingAdministratorEmail;
+    if(!businessEnabled(env))return json({status:'awaiting_access',canConnect:false,label,area});
+    const connection=await env.DB.prepare('SELECT * FROM business_connections WHERE workspace_id=?').bind(businessWorkspace).first();
+    if(!connection)return json({status:'not_connected',canConnect,label,area});
+@@ -301,7 +299,7 @@
+   }
+   if(action==='business-authorize'&&req.method==='POST'){
+    admin(user);
+-   if(!businessEnabled(env)||!businessProfileFor(businessWorkspace)||user.email.toLowerCase()!==reportingEmail)fail(404,'not_found');
++   if(!businessEnabled(env)||!businessProfileFor(businessWorkspace)||user.email.toLowerCase()!==reportingAdministratorEmail)fail(404,'not_found');
+    const result=await beginOAuth(req,env,'business',user,businessWorkspace),response=json({url:result.headers.get('Location')});
+    response.headers.set('Set-Cookie',result.headers.get('Set-Cookie'));
+    return response;
+@@ -309,7 +307,7 @@
+   if(action==='tiktok-authorize'&&req.method==='POST')return beginTiktok(env,user,id);
+   if(action==='youtube-authorize'&&req.method==='POST'){
+    admin(user);
+-   if(user.email.toLowerCase()!==reportingEmail)fail(404,'not_found');
++   if(user.email.toLowerCase()!==reportingAdministratorEmail)fail(404,'not_found');
+    if(!youtubeConfigured(env))fail(503,'youtube_setup_required');
+    const input=await body(req);
+    if(input.acceptPrivacy!==true)fail(400,'youtube_privacy_required');
+@@ -323,7 +321,7 @@
+   }
+   if(action==='youtube-connection'&&req.method==='DELETE'){
+    admin(user);
+-   if(user.email.toLowerCase()!==reportingEmail||!youtubeConfigured(env))fail(404,'not_found');
++   if(user.email.toLowerCase()!==reportingAdministratorEmail||!youtubeConfigured(env))fail(404,'not_found');
+    const connection=await env.DB.prepare('SELECT refresh_cipher FROM youtube_connections WHERE workspace_id=?').bind(id).first();
+    await env.DB.prepare('DELETE FROM youtube_connections WHERE workspace_id=? AND refresh_cipher=?').bind(id,connection?.refresh_cipher||'').run();
+    await audit(env,user,id,'youtube_disconnected');
+@@ -340,7 +338,7 @@
+    const start=url.searchParams.get('start'),end=url.searchParams.get('end');
+    const loadMeta=()=>agency&&env.META_VNW_PAGE_TOKEN&&env.META_GRAPH_VERSION
+     ?report(['meta',start,end],()=>getMetaReport(env,start,end),data=>data.facebook&&data.instagram):null;
+-   const youtubeOwner=user.is_admin===1&&user.email.toLowerCase()===reportingEmail;
++   const youtubeOwner=user.is_admin===1&&user.email.toLowerCase()===reportingAdministratorEmail;
+    const youtubeCanConnect=youtubeOwner&&youtubeConfigured(env);
+    const connection=section!=='meta'&&youtubeConfigured(env)
+     ?await env.DB.prepare('SELECT * FROM youtube_connections WHERE workspace_id=?').bind(id).first():null;
+--- a/portal-backend/youtube-frontend.js
++++ b/portal-backend/youtube-frontend.js
+@@ -54,7 +54,7 @@
+  const channelLink=url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open YouTube channel ↗</a>`:'';
+  const live=report&&!report.error;
+  const outcome=new URLSearchParams(location.search).get('youtube');
+- const notices={'wrong-account':'Google authorized a different account.','wrong-channel':'The authorized channel did not match this workspace.',
++ const notices={'wrong-account':'Sign in to Google as vnwmedia.seo@gmail.com.','wrong-channel':'The authorized channel did not match this workspace.',
+   permissions:'Approve both YouTube reporting permissions to connect.',cancelled:'YouTube authorization was cancelled.',failed:'YouTube authorization could not be completed.'};
+  const message=Object.hasOwn(notices,outcome)?notices[outcome]:live?'':report?.error==='reconnect'?'YouTube needs to be reconnected.':report?'YouTube reports are temporarily unavailable.':'YouTube reporting is awaiting setup.';
+  const controls=canConnect?`<details class="youtube-manage"><summary>Manage YouTube connection</summary><div class="youtube-manage-body">
