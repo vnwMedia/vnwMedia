@@ -7,7 +7,7 @@
   "reportingAccount": "vnwmedia.seo@gmail.com",
   "administratorUnchanged": true,
   "tests": {
-    "passed": 68,
+    "passed": 69,
     "failed": 0
   },
   "deployment": "Hostinger completed release 163; Current verified in deployment list",
@@ -36,7 +36,7 @@
     "ads": "Harlem saved identity is already SEO Gmail but live Overview currently requires renewal. VNW old grant also requires renewal. NYC existing report previously restored under @com; new SEO authorization stopped at unverified-app warning.",
     "drive": "SEO authorization stopped at unverified-app warning. Harlem existing import connection requires renewal; imported history retained.",
     "vnwSearchConsole": "User approved Restricted Search Console access for SEO Gmail. Access saved and verified. Renewed portal grant saved under vnwmedia.seo@gmail.com; existing sc-domain:vnwmedia.com preserved and live November SEO report loaded successfully.",
-    "youtube": "Dedicated OAuth client rejects current portal callback. Project is not accessible in either current signed-in account; user is completing an old YouTube-account Cloud sign-in for a read-only project lookup."
+    "youtube": "Original Gmail app found and callback/public configuration repaired. Production and additional project Owner confirmation pending; no new token or channel change."
   },
   "brandingIssues": [
     "Home page domain ownership not recognized",
@@ -74,5 +74,22 @@
     "brandingRecheck": "Requested after ownership and public-page corrections. Privacy-content and app-purpose findings cleared. Domain ownership recognition and homepage login flag remain. Google instructs waiting up to 24 hours for ownership recognition.",
     "verificationEvidence": "Anonymous and verifier-style public homepage GET return 200 with app purpose and privacy link, no redirect. Googlebot-style request from a non-Google client returns 403; this does not establish that verified Google infrastructure is blocked.",
     "scopeApproval": "Not approved yet. Google requests demo video; final data-access verification is not submitted. No warning bypass or switch back to Testing."
+  },
+  "youtubeAccountDecision": "User requested keeping the existing Gmail account for YouTube: vnwinecoor@gmail.com. Other Google reporting remains on vnwmedia.seo@gmail.com; portal administrator identity unchanged.",
+  "youtubeConfiguration": {
+    "project": "VNW Media YouTube Reporting / vnw-media-youtube-reporting",
+    "ownerAccount": "Existing original Gmail retained; separate project found after user signed in.",
+    "callback": "Replaced retired Hostinger address with https://clients.vnwmedia.com/auth/google/callback; OAuth client saved confirmation verified.",
+    "branding": "Saved current public About, Privacy and Terms URLs; authorized domain changed from hostingersite.com to vnwmedia.com. Original Gmail support/developer contacts retained.",
+    "publishing": "Testing; Publish app is now enabled after the configuration repair. User confirmation pending for Production and additional verified-domain project Owner.",
+    "channel": "Existing configured handle @vnwmedia_ retained; public channel currently displays no public content. No channel changed.",
+    "newGrant": "Not renewed while in Testing; no temporary grant issued.",
+    "productionSafety": "New callback still requires Google consent and existing workspace/channel validation. Prior saved connection not replaced."
+  },
+  "youtubeAccountRelease": {
+    "release": "vnw-portal-youtube-account-165.zip",
+    "sha256": "3c4f51bc8b5164026d0734bcc6b537dba3dacbf41bd98301632ee47ad10344ad",
+    "changes": "YouTube login hint and callback identity validation use the original Gmail account. SEO identity retained for other services. Dedicated app identity added to public pages. Current report designs preserved.",
+    "validation": "69 automated tests pass, including failed-renewal preservation of YouTube channel and grant. Exact six-file release diff checked. Live public portal HTML serves client-portal-business-165.js and updated About page. Hostinger Current status still to inspect."
   }
 }

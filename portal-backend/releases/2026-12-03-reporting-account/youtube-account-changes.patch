@@ -1,0 +1,131 @@
+--- a/portal-backend/worker.mjs
++++ b/portal-backend/worker.mjs
+@@ -13,7 +13,7 @@
+ import {ADS_SCOPE,adsReader,adsCustomer,getAdsReport} from './google-ads.mjs';
+ import {getMetaReport} from './meta-report.mjs';
+ import {getTiktokReport,saveTiktokConnection,tiktokCallbackPath,tiktokConfigured,tiktokScopes} from './tiktok-report.mjs';
+-import {getYouTubeReport,getYouTubeRetention,youtubeSorts,youtubeChannelIdPattern,youtubeConfigured,youtubeCredentials,youtubeHandle,youtubeScopes} from './youtube-report.mjs';
++import {getYouTubeReport,getYouTubeRetention,youtubeSorts,youtubeChannelIdPattern,youtubeConfigured,youtubeCredentials,youtubeHandle,youtubeScopes,youtubeAccount} from './youtube-report.mjs';
+ const businessEnabled=env=>env.BUSINESS_PROFILE_ENABLED==='true';
+ const agencyWorkspaceId=agencyBusinessWorkspace;
+ const socialChannels={
+@@ -85,7 +85,7 @@
+  if(purpose==='drive') Object.assign(params,{scope:'openid email '+DRIVE_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+  if(purpose==='ads') Object.assign(params,{scope:'openid email '+ADS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+  if(purpose==='business') Object.assign(params,{scope:'openid email '+BUSINESS_SCOPE,access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
+- if(purpose==='youtube') Object.assign(params,{client_id:env.YOUTUBE_GOOGLE_CLIENT_ID,scope:['openid','email',...youtubeScopes].join(' '),access_type:'offline',prompt:'consent select_account',login_hint:reportingEmail});
++ if(purpose==='youtube') Object.assign(params,{client_id:env.YOUTUBE_GOOGLE_CLIENT_ID,scope:['openid','email',...youtubeScopes].join(' '),access_type:'offline',prompt:'consent select_account',login_hint:youtubeAccount});
+  url.search=new URLSearchParams(params).toString();return redirect(url.href,[setCookie('__Host-vnw-oauth',browser,600)]);
+ }
+ async function callback(req,env,url) {
+@@ -125,7 +125,7 @@
+  requireOngoingGoogleAccess(tokens);
+  if(purpose==='youtube'){
+   if(user.email.toLowerCase()!==reportingAdministratorEmail)fail(404,'not_found');
+-  if(identity.email.toLowerCase()!==reportingEmail)return redirect(youtubeDestination+'&youtube=wrong-account',[cleared]);
++  if(identity.email.toLowerCase()!==youtubeAccount)return redirect(youtubeDestination+'&youtube=wrong-account',[cleared]);
+   if(!youtubeScopes.every(scope=>tokens.scope?.split(' ').includes(scope))||!tokens.refresh_token)
+    return redirect(youtubeDestination+'&youtube=permissions',[cleared]);
+   const cipher=await encrypt(tokens.refresh_token,env.TOKEN_ENCRYPTION_KEY,id);
+--- a/portal-backend/social-frontend.js
++++ b/portal-backend/social-frontend.js
+@@ -118,7 +118,7 @@
+  const params=new URLSearchParams(location.search);
+  const outcomes={
+   cancelled:'YouTube authorization was cancelled.',
+-  'wrong-account':'Sign in to Google as vnwmedia.seo@gmail.com with access to this YouTube channel.',
++  'wrong-account':'Sign in to Google as vnwinecoor@gmail.com with access to this YouTube channel.',
+   'wrong-channel':'The selected YouTube channel does not match '+new URL(url).pathname.slice(1)+'.',
+   permissions:'Grant both read-only YouTube permissions to connect.',
+   failed:'YouTube could not verify the report. Check API access and try again.'
+--- a/portal-backend/youtube-frontend.js
++++ b/portal-backend/youtube-frontend.js
+@@ -54,7 +54,7 @@
+  const channelLink=url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open YouTube channel ↗</a>`:'';
+  const live=report&&!report.error;
+  const outcome=new URLSearchParams(location.search).get('youtube');
+- const notices={'wrong-account':'Sign in to Google as vnwmedia.seo@gmail.com.','wrong-channel':'The authorized channel did not match this workspace.',
++ const notices={'wrong-account':'Sign in to Google as vnwinecoor@gmail.com.','wrong-channel':'The authorized channel did not match this workspace.',
+   permissions:'Approve both YouTube reporting permissions to connect.',cancelled:'YouTube authorization was cancelled.',failed:'YouTube authorization could not be completed.'};
+  const message=Object.hasOwn(notices,outcome)?notices[outcome]:live?'':report?.error==='reconnect'?'YouTube needs to be reconnected.':report?'YouTube reports are temporarily unavailable.':'YouTube reporting is awaiting setup.';
+  const controls=canConnect?`<details class="youtube-manage"><summary>Manage YouTube connection</summary><div class="youtube-manage-body">
+--- a/portal-backend/tests/portal.test.mjs
++++ b/portal-backend/tests/portal.test.mjs
+@@ -611,7 +611,7 @@
+  const result=await start('admin',channel);
+  assert.equal(result.status,200);
+  const url=new URL((await result.json()).url);
+- assert.equal(url.searchParams.get('login_hint'),'vnwmedia.seo@gmail.com');
++ assert.equal(url.searchParams.get('login_hint'),'vnwinecoor@gmail.com');
+  assert.ok(url.searchParams.get('state').endsWith('.'+channel));
+  assert.equal((await (await worker.fetch(request(path+'social?section=youtube','admin'),env)).json()).youtubeCanConnect,true);
+  assert.equal((await (await worker.fetch(request(path+'social?section=youtube','alice'),env)).json()).youtubeCanConnect,false);
+@@ -678,3 +678,46 @@
+   }finally{globalThis.fetch=originalFetch;}
+  }
+ });
++
++test('YouTube keeps its original Gmail grant separate and preserves it on failed renewal',async()=>{
++ const env=await setup(),channel='UC'+'a'.repeat(22),path='/api/workspaces/alpha/youtube-authorize';
++ env.YOUTUBE_GOOGLE_CLIENT_ID='youtube-client';env.YOUTUBE_GOOGLE_CLIENT_SECRET='youtube-secret';
++ env.DB.sql.exec("UPDATE users SET email='vnwinecoor@vnwmedia.com' WHERE id='admin'");
++ const previous=await encrypt('previous-youtube',env.TOKEN_ENCRYPTION_KEY,'alpha');
++ await env.DB.prepare('INSERT INTO youtube_connections VALUES(?,?,?)').bind('alpha',channel,previous).run();
++ const read=()=>env.DB.sql.prepare("SELECT * FROM youtube_connections WHERE workspace_id='alpha'").get();
++ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
++ const kid=random(),jwk=await crypto.subtle.exportKey('jwk',pair.publicKey),encode=x=>b64(new TextEncoder().encode(JSON.stringify(x)));
++ for(const mode of ['wrong-account','temporary','wrong-channel','allowed']){
++  const start=await worker.fetch(request(path,'admin','POST',{acceptPrivacy:true}),env);
++  const auth=new URL((await start.json()).url);
++  assert.equal(auth.searchParams.get('client_id'),'youtube-client');
++  assert.equal(auth.searchParams.get('login_hint'),'vnwinecoor@gmail.com');
++  const email=mode==='wrong-account'?'vnwmedia.seo@gmail.com':'vnwinecoor@gmail.com';
++  const claims={iss:'https://accounts.google.com',aud:'youtube-client',sub:email,email,email_verified:true,iat:now(),exp:now()+300,nonce:auth.searchParams.get('nonce')};
++  const unsigned=encode({alg:'RS256',kid})+'.'+encode(claims);
++  const idToken=unsigned+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(unsigned)));
++  mockGoogle(async(target,options)=>{
++   const url=new URL(target);
++   if(url.pathname==='/token'){
++    assert.equal(options.body.get('client_id'),'youtube-client');
++    assert.equal(options.body.get('client_secret'),'youtube-secret');
++    if(options.body.get('grant_type')==='refresh_token')return Response.json({access_token:'new-access'});
++    return Response.json({id_token:idToken,refresh_token:'new-youtube',scope:'openid email https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly',expires_in:3600,...(mode==='temporary'?{refresh_token_expires_in:604800}:{})});
++   }
++   if(url.pathname.endsWith('/channels'))return Response.json({items:mode==='wrong-channel'?[]:[{id:channel}]});
++   return Response.json({keys:[{...jwk,kid,alg:'RS256',use:'sig'}]});
++  });
++  try{
++   const callback=origin+'/auth/google/callback?state='+auth.searchParams.get('state')+'&code=test-code';
++   const cookies=start.headers.get('Set-Cookie').split(';')[0]+'; __Host-vnw-session=admin-token';
++   const response=await worker.fetch(new Request(callback,{headers:{Cookie:cookies}}),env);
++   if(mode==='temporary'){assert.equal(response.status,409);assert.equal(read().refresh_cipher,previous);}
++   else{
++    assert.equal(response.status,303);
++    if(mode==='allowed'){assert.equal(read().channel_id,channel);assert.equal(await decrypt(read().refresh_cipher,env.TOKEN_ENCRYPTION_KEY,'alpha'),'new-youtube');}
++    else{assert.match(response.headers.get('Location'),new RegExp('youtube='+mode+'$'));assert.equal(read().refresh_cipher,previous);}
++   }
++  }finally{globalThis.fetch=originalFetch;}
++ }
++});
+--- a/portal-backend/portal-pages/about/index.html
++++ b/portal-backend/portal-pages/about/index.html
+@@ -20,7 +20,7 @@
+       <li><strong>Google Ads:</strong> campaign spending, impressions, clicks, conversions and available call reporting for the selected customer account.</li>
+       <li><strong>Google Business Profile:</strong> profile visibility, website clicks, call clicks and direction requests for the assigned business location.</li>
+       <li><strong>Google Drive:</strong> imports matching monthly SEO ranking workbooks from an administrator-selected report folder into the relevant client workspace.</li>
+-      <li><strong>YouTube:</strong> channel and public-video performance, watch time, audience activity and retention for an authorized channel.</li>
++      <li><strong>YouTube:</strong> the portal’s separate VNW Media YouTube Reporting app provides channel and public-video performance, watch time, audience activity and retention for an authorized channel.</li>
+     </ul>
+     <p>Available reports depend on the client's services and connected accounts. Reports show their stated date range and the data available from the source. Google processing delays can affect the latest available day; monthly SEO workbooks are dated snapshots, not real-time rankings.</p>
+     <h2>Why the portal requests Google access</h2>
+--- a/portal-backend/portal-pages/privacy-policy/index.html
++++ b/portal-backend/portal-pages/privacy-policy/index.html
+@@ -23,7 +23,7 @@
+       <li><strong>Google Ads:</strong> customer identifiers, campaign reporting, costs, impressions, clicks, conversions and available call-reporting details.</li>
+       <li><strong>Google Business Profile:</strong> account and location identifiers and profile performance, including impressions, website clicks, call clicks and direction requests.</li>
+       <li><strong>Google Drive:</strong> file and folder metadata and matching monthly SEO ranking workbook contents. The Drive read-only permission can access files available to the connected Google account. The importer limits its selection to matching SEO reports in the administrator-selected folder and supported subfolders; it excludes invoice files.</li>
+-      <li><strong>YouTube:</strong> channel identifiers and information, public video titles, thumbnails, links and publication dates, and channel/video statistics such as views, watch time, likes, comment and share counts, subscriber activity, traffic sources and audience retention. The portal uses YouTube API Services. It does not download or retain copies of videos.</li>
++      <li><strong>YouTube (VNW Media YouTube Reporting):</strong> channel identifiers and information, public video titles, thumbnails, links and publication dates, and channel/video statistics such as views, watch time, likes, comment and share counts, subscriber activity, traffic sources and audience retention. The portal uses YouTube API Services. It does not download or retain copies of videos.</li>
+     </ul>
+     <h2>How Google data is used</h2>
+     <p>The portal uses Google data to verify the selected account, property, business location or channel; retrieve and display the requested marketing reports; compare reporting periods; and import monthly SEO ranking snapshots into the assigned client workspace. It does not use these connections to create or edit ads, campaigns, budgets, business listings, website content or Drive files.</p>
