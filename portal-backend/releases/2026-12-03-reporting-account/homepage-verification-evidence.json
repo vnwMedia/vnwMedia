@@ -1,0 +1,26 @@
+[
+  {
+    "client": "anonymous",
+    "httpStatus": "200",
+    "containsAppPurpose": true,
+    "containsPrivacyLink": true,
+    "httpRedirect": false,
+    "cloudflareChallenge": false
+  },
+  {
+    "client": "googlebot",
+    "httpStatus": "403",
+    "containsAppPurpose": false,
+    "containsPrivacyLink": false,
+    "httpRedirect": false,
+    "cloudflareChallenge": false
+  },
+  {
+    "client": "verifier",
+    "httpStatus": "200",
+    "containsAppPurpose": true,
+    "containsPrivacyLink": true,
+    "httpRedirect": false,
+    "cloudflareChallenge": false
+  }
+]

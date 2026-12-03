@@ -14,7 +14,7 @@
   "savedConnections": "Only replace after successful authorization as the SEO Gmail identity and validation of the existing assigned report resource.",
   "googleVerificationWarning": "must stop per user instruction",
   "productionStatus": "In production verified in Google Cloud using vnwmedia.seo@gmail.com",
-  "appVerification": "Main app In production; branding failed automated checks and sensitive/restricted scopes still unverified. No warning bypass performed.",
+  "appVerification": "Main app remains In production. Scope review configuration saved. Branding recheck still has two findings; full sensitive/restricted data access remains unverified.",
   "nycadscoSearchConsole": "Saved vnwmedia.seo@gmail.com and validated sc-domain:nycadsco.com",
   "nycadscoAnalytics": "Stopped at unverified-app warning; previous connections untouched",
   "nycadscoAds": "Existing 8095650627 @com report preserved; SEO renewal stopped at unverified-app warning after successful Touch ID.",
@@ -32,11 +32,11 @@
     "verification": "Clean OAuth callback, pinned location validated before replacement and performance report reloaded for each."
   },
   "otherGoogleConnections": {
-    "analytics": "SEO authorization stopped at unverified-app warning; existing working grants preserved. NYC GA4 property 536791298 remains unconnected.",
-    "ads": "NYC and VNW retain working @com grants. Harlem already uses SEO Gmail.",
+    "analytics": "VNW and Harlem existing grants currently require renewal in live Overview. NYC GA4 remains unconnected. SEO authorization is blocked by the unverified-app warning; no warning bypass performed.",
+    "ads": "Harlem saved identity is already SEO Gmail but live Overview currently requires renewal. VNW old grant also requires renewal. NYC existing report previously restored under @com; new SEO authorization stopped at unverified-app warning.",
     "drive": "SEO authorization stopped at unverified-app warning. Harlem existing import connection requires renewal; imported history retained.",
-    "vnwSearchConsole": "SEO identity could not access sc-domain:vnwmedia.com. Old grant preserved. Confirmed old @com account is the sole verified owner; adding Restricted SEO user awaits action-time approval.",
-    "youtube": "Existing dedicated OAuth client rejected current https://clients.vnwmedia.com/auth/google/callback with redirect_uri_mismatch. Not replaced. App-owner Cloud inspection awaits manual identity verification."
+    "vnwSearchConsole": "User approved Restricted Search Console access for SEO Gmail. Access saved and verified. Renewed portal grant saved under vnwmedia.seo@gmail.com; existing sc-domain:vnwmedia.com preserved and live November SEO report loaded successfully.",
+    "youtube": "Dedicated OAuth client rejects current portal callback. Project is not accessible in either current signed-in account; user is completing an old YouTube-account Cloud sign-in for a read-only project lookup."
   },
   "brandingIssues": [
     "Home page domain ownership not recognized",
@@ -53,7 +53,26 @@
       ".portal-release-id"
     ],
     "validation": "Public routes available without authentication and local links/assets verified; report frontend/server unchanged. Both updated pages confirmed at public live URLs.",
-    "deployment": "Hostinger submitted 2026-12-03 11:48:34 Eastern; live page content verified; final Current status still to inspect."
+    "deployment": "Hostinger release 164 Completed / Current verified; public updated pages verified without authentication."
   },
-  "ownershipStatus": "vnwinecoor@vnwmedia.com verified owner of Domain property sc-domain:vnwmedia.com. SEO account lacks access. Project Owner role to verify before requesting any additional ownership/DNS changes."
+  "ownershipStatus": "VNW domain remains verified under the original owner, which now has explicitly approved additional project Owner access. SEO Gmail has Restricted domain reporting access. No DNS or email settings changed.",
+  "vnwSearchConsole": "User approved Restricted Search Console access for SEO Gmail. Access saved and verified. Renewed portal grant saved under vnwmedia.seo@gmail.com; existing sc-domain:vnwmedia.com preserved and live November SEO report loaded successfully.",
+  "googleCloudConfiguration": {
+    "obsoleteTemporaryCallback": "Removed unused hostingersite.com callback; exact clients.vnwmedia.com/auth/google/callback retained; OAuth client saved confirmation verified.",
+    "authorizedDomains": "Removed unused hostingersite.com; only vnwmedia.com remains; Branding changes saved confirmation verified.",
+    "ownershipAlignment": "An additional project Owner was explicitly approved by the user, applied, and verified in IAM. Existing verified domain owner and project ownership now align. No DNS changes made.",
+    "declaredScopes": [
+      "openid",
+      "userinfo.email",
+      "analytics.readonly",
+      "webmasters.readonly",
+      "adwords",
+      "business.manage",
+      "drive.readonly"
+    ],
+    "scopeReview": "User specifically approved saving public feature justifications to Google Cloud. Saved confirmation verified. Drive category is Drive productivity. No client figures, credentials or internal security architecture sent in the final explanations.",
+    "brandingRecheck": "Requested after ownership and public-page corrections. Privacy-content and app-purpose findings cleared. Domain ownership recognition and homepage login flag remain. Google instructs waiting up to 24 hours for ownership recognition.",
+    "verificationEvidence": "Anonymous and verifier-style public homepage GET return 200 with app purpose and privacy link, no redirect. Googlebot-style request from a non-Google client returns 403; this does not establish that verified Google infrastructure is blocked.",
+    "scopeApproval": "Not approved yet. Google requests demo video; final data-access verification is not submitted. No warning bypass or switch back to Testing."
+  }
 }
